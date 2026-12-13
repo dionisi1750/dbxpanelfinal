@@ -1,0 +1,5 @@
+import { useEffect, useState } from 'react';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { renderQR } from '@/lib/qr-render';
+import type { QREstilo } from '@/lib/types';
+export function QRPreview({data,estilo,small=false}:{data:string;estilo:QREstilo;small?:boolean}){const [url,setURL]=useState('');const [error,setError]=useState('');useEffect(()=>{let current=true;let objectURL='';setError('');const timer=setTimeout(()=>{renderQR(data,estilo,small?320:640).then(blob=>{if(!current)return;objectURL=URL.createObjectURL(blob);setURL(objectURL);}).catch(e=>{if(current)setError(e instanceof Error?e.message:'No pudimos generar el QR.');});},180);return()=>{current=false;clearTimeout(timer);if(objectURL)URL.revokeObjectURL(objectURL);};},[data,estilo,small]);return <div className={`qr-preview ${small?'small':''}`} role="img" aria-label="Vista previa del QR">{error?<div role="alert" className="flex flex-col items-center gap-2 p-4 text-center text-xs text-destructive"><AlertCircle/>{error}</div>:url?<img src={url} alt="Código QR"/>:<Loader2 className="size-5 animate-spin text-muted-foreground"/>}</div>;}
