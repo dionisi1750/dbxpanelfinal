@@ -1,5 +1,5 @@
 import type { ConfigVisual, LocalInput } from './types';
-export const sectionLabels:Record<string,string>={resena:'Reseña en Google',redes:'Redes sociales',whatsapp:'WhatsApp',ubicacion:'Ubicación',horarios:'Horarios',galeria:'Galería de fotos',video:'Video y carta',faq:'Preguntas frecuentes',extras:'Botones extra'};
+export const sectionLabels:Record<string,string>={resena:'Reseña en Google',redes:'Redes sociales',whatsapp:'WhatsApp',turnos:'Turnos y reservas',ubicacion:'Ubicación',horarios:'Horarios',galeria:'Galería de fotos',video:'Video y carta',faq:'Preguntas frecuentes',extras:'Botones extra'};
 export const fontPairs=[{id:'space',name:'Space Grotesk + Inter'},{id:'editorial',name:'Playfair Display + Lato'},{id:'modern',name:'Sora + DM Sans'},{id:'heritage',name:'Oswald + Open Sans'},{id:'fashion',name:'Bodoni Moda + Montserrat'},{id:'mono',name:'Space Mono + Roboto'},{id:'friendly',name:'Nunito + Source Sans 3'},{id:'elegant',name:'Cormorant Garamond + Work Sans'}];
 export function isOpenNow(schedule:ConfigVisual['horarios_semana'], date=new Date()):boolean {
  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Argentina/Buenos_Aires',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);

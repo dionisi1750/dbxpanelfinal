@@ -782,3 +782,61 @@ export async function reiniciarQR(slug: string): Promise<void> {
     fail(error, "No pudimos reiniciar el QR.");
   }
 }
+
+// ---------- Agenda de turnos ----------
+import { mergeTurnosConfig, type Ocupado, type Turno, type TurnoEstado, type TurnosConfig } from "./turnos";
+
+function turnoError(error: { message?: string; code?: string } | null, fallback: string): never {
+  const message = error?.message ?? "";
+  // Los mensajes de las funciones de la base (P0001) ya están escritos para el cliente final.
+  if (error?.code === "P0001" && message) throw new Error(message);
+  return fail(error, fallback);
+}
+
+export async function getTurnosConfigPublica(slug: string): Promise<TurnosConfig | null> {
+  const { data, error } = await supabase.rpc("turnos_config_publica", { _slug: slug });
+  if (error) turnoError(error, "No pudimos cargar los turnos.");
+  return isObj(data) ? mergeTurnosConfig(data) : null;
+}
+
+export async function getTurnosConfig(localId: string): Promise<TurnosConfig | null> {
+  const { data, error } = await supabase.rpc("turnos_config_obtener", { _local_id: localId });
+  if (error) turnoError(error, "No pudimos cargar la agenda.");
+  return isObj(data) ? mergeTurnosConfig(data) : null;
+}
+
+export async function saveTurnosConfig(localId: string, config: TurnosConfig): Promise<void> {
+  const { error } = await supabase.rpc("turnos_config_guardar", { _local_id: localId, _config: config });
+  if (error) turnoError(error, "No pudimos guardar la agenda.");
+}
+
+export async function getTurnosOcupados(slug: string, desde: string, hasta: string): Promise<Ocupado[]> {
+  const { data, error } = await supabase.rpc("turnos_ocupados", { _slug: slug, _desde: desde, _hasta: hasta });
+  if (error) turnoError(error, "No pudimos ver los horarios libres.");
+  return (Array.isArray(data) ? data : []) as Ocupado[];
+}
+
+export interface TurnoCreado { id: string; estado: TurnoEstado; fecha: string; hora: string | null; servicio: string | null; duracion_min: number }
+export async function crearTurno(slug: string, datos: Record<string, unknown>): Promise<TurnoCreado> {
+  const { data, error } = await supabase.rpc("turnos_crear", { _slug: slug, _datos: datos });
+  if (error) turnoError(error, "No pudimos guardar tu turno. Volvé a intentar.");
+  return data as TurnoCreado;
+}
+
+export async function listarTurnos(localId: string, desde: string, hasta: string): Promise<Turno[]> {
+  const { data, error } = await supabase.rpc("turnos_listar", { _local_id: localId, _desde: desde, _hasta: hasta });
+  if (error) turnoError(error, "No pudimos cargar los turnos.");
+  return (Array.isArray(data) ? data : []) as Turno[];
+}
+
+export async function resumenTurnos(localId: string): Promise<{ pendientes: number; hoy: number; proximos: number }> {
+  const { data, error } = await supabase.rpc("turnos_resumen", { _local_id: localId });
+  if (error) turnoError(error, "No pudimos cargar el resumen.");
+  const d = isObj(data) ? data : {};
+  return { pendientes: Number(d["pendientes"]) || 0, hoy: Number(d["hoy"]) || 0, proximos: Number(d["proximos"]) || 0 };
+}
+
+export async function cambiarEstadoTurno(id: string, estado: TurnoEstado): Promise<void> {
+  const { error } = await supabase.rpc("turnos_cambiar_estado", { _id: id, _estado: estado });
+  if (error) turnoError(error, "No pudimos cambiar el estado del turno.");
+}

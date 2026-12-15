@@ -16,7 +16,9 @@ import {
   Users,
   ExternalLink,
   Image as ImageIcon,
+  CalendarCheck,
 } from "lucide-react";
+import { TurnosPanel } from "./turnos-editor";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Brand, Busy, ErrorState, Loading } from "./common";
@@ -31,7 +33,7 @@ import { SOPORTE_WHATSAPP_VISIBLE, normalizeWhatsapp, soporteLink } from "@/lib/
 import { localLink } from "./common";
 import type { Local, LocalInput, MiAcceso, Usuario } from "@/lib/types";
 
-type Tab = "resumen" | "datos" | "contenido" | "ambientaciones" | "equipo" | "ayuda";
+type Tab = "resumen" | "datos" | "contenido" | "ambientaciones" | "turnos" | "equipo" | "ayuda";
 
 const toInput = (local: Local): LocalInput => {
   const { id: _id, owner_id: _owner, created_at: _c, updated_at: _u, escaneos_total: _t, ...rest } = local;
@@ -174,6 +176,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
     { id: "contenido", label: "Contenido", icon: ImageIcon },
     { id: "ambientaciones", label: "Ambientaciones", icon: Sparkles },
     { id: "equipo", label: "Mi equipo", icon: Users, hidden: acceso.rol !== "principal" },
+    { id: "turnos", label: "Turnos", icon: CalendarCheck },
     { id: "ayuda", label: "Ayuda", icon: LifeBuoy },
   ];
   const wa = normalizeWhatsapp(form.whatsapp);
@@ -305,6 +308,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           )}
           {tab === "ambientaciones" && <Ambientaciones visual={v} onChange={setVisual} />}
           {tab === "equipo" && <Equipo localId={local.id} />}
+          {tab === "turnos" && <TurnosPanel localId={local.id} nombreLocal={local.nombre} whatsappLocal={local.whatsapp} />}
           {tab === "ayuda" && <Ayuda nombre={local.nombre} />}
           {editable && (
             <div className="sticky bottom-4 z-10 mt-2 flex items-center justify-between gap-3 rounded-lg border bg-background p-3 shadow-sm">

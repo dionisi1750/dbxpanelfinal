@@ -7,11 +7,14 @@ import { isOpenNow, youtubeEmbed, visiblePromo } from '@/lib/mini-utils';
 import { normalizeWhatsapp, whatsappLink, telLink } from '@/lib/whatsapp';
 import { ambientacionPorId, ambientacionVisible } from '@/lib/ambientaciones';
 import { Ambiente } from './ambiente';
+import { TurnosSection } from './turnos-booking';
+import { InstallBanner } from './install-banner';
+import type { TurnosConfig } from '@/lib/turnos';
 import { neutralReviewText } from '@/lib/api';
 import type { LocalInput } from '@/lib/types';
 export function googleReview(local:Pick<LocalInput,'review_url'|'place_id'>) {return local.review_url||(local.place_id?`https://search.google.com/local/writereview?placeid=${encodeURIComponent(local.place_id)}`:'');}
 export function safeLink(link:string) {return /^(https?:\/\/|tel:)/i.test(link)?link:'#';}
-export function MiniPage({local,preview=false}:{local:LocalInput;preview?:boolean}) {
+export function MiniPage({local,preview=false,turnos}:{local:LocalInput;preview?:boolean;turnos?:TurnosConfig|null}) {
  const [hours,setHours]=useState(false);const [photo,setPhoto]=useState(0);const [dark,setDark]=useState(false);const [clock,setClock]=useState(new Date());
  const v=local.config_visual;
  useEffect(()=>{const mq=window.matchMedia('(prefers-color-scheme: dark)');setDark(mq.matches);const update=()=>setDark(mq.matches);mq.addEventListener('change',update);return()=>mq.removeEventListener('change',update);},[]);
@@ -31,6 +34,7 @@ export function MiniPage({local,preview=false}:{local:LocalInput;preview?:boolea
   resena:(review||preview)?link(neutralReviewText(v.texto_boton_resena)?v.texto_boton_resena:'Dejar una reseña en Google',review,Star,true):null,
   redes:<div className="mini-links-grid">{social.filter(s=>s.value).map(s=>link(s.name,s.value,s.icon))}</div>,
   whatsapp:wa?link('Escribinos por WhatsApp',whatsappLink(wa,local.whatsapp_msg),MessageCircle):null,
+  turnos:<TurnosSection local={local} preview={preview} previewConfig={turnos}/>,
   ubicacion:local.maps_url?link('Cómo llegar',local.maps_url,MapPin):null,
   horarios:(local.horarios||v.efectos.abierto)?<><Button type="button" className="mini-link" onClick={()=>{haptic();setHours(!hours);}} aria-expanded={hours}><Clock/><span className="flex-1">Nuestros horarios</span><ChevronDown/></Button>{hours&&<div className="mini-panel mt-3 text-xs">{v.efectos.abierto?v.horarios_semana.map(day=><div key={day.dia} className="flex justify-between gap-3 py-1.5"><span>{['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][day.dia]}</span><span className="text-right">{day.turnos.length?day.turnos.map(t=>`${t.desde} – ${t.hasta}`).join(' / '):'Cerrado'}</span></div>):<p className="whitespace-pre-line">{local.horarios}</p>}</div>}</>:null,
   galeria:v.galeria_fotos.length?<div className="mini-gallery"><img src={v.galeria_fotos[Math.min(photo,v.galeria_fotos.length-1)]} alt={`${local.nombre} · Foto ${photo+1}`} loading="lazy"/><div className="mt-3 flex items-center justify-between"><Button type="button" variant="ghost" size="icon" aria-label="Foto anterior" onClick={()=>setPhoto((photo-1+v.galeria_fotos.length)%v.galeria_fotos.length)}><ChevronLeft/></Button><span className="text-[10px] opacity-60">{photo+1} / {v.galeria_fotos.length}</span><Button type="button" variant="ghost" size="icon" aria-label="Foto siguiente" onClick={()=>setPhoto((photo+1)%v.galeria_fotos.length)}><ChevronRight/></Button></div></div>:null,
@@ -43,6 +47,7 @@ export function MiniPage({local,preview=false}:{local:LocalInput;preview?:boolea
  return <div className={`mini-page design-${local.diseno} theme-${theme} font-pair-${v.fuente} buttons-${v.estilo_botones} align-${v.alineacion} layout-${v.disposicion} ${preview?'preview':''} ${v.efectos.entrada?'staggered':''} ${v.efectos.microinteracciones?'micro-buttons':''} ${v.efectos.orbita||v.fondo.tipo==='patron'?'animated-orbit':''}`} style={style}><div className={`mini-background ${v.fondo.tipo==='imagen'?'image-background':''}`}/>{(v.efectos.orbita||v.fondo.tipo==='patron')&&<div className="mini-orbits" aria-hidden="true"><i/><i/><i/></div>}{amb&&<Ambiente emojis={amb.emojis}/>}<div className="mini-inner"><header className="mini-header"><MiniAvatar nombre={local.nombre} logo_url={local.logo_url} logo={v.logo}/><h1 className="mt-5 font-semibold">{local.nombre||'Tu local'}</h1><p className="mt-3 text-sm opacity-75">{(local.mensaje_bienvenida||'¿Cómo la pasaste en {local}?').replaceAll('{local}',local.nombre||'tu local')}</p>{v.efectos.abierto&&<span className={`mini-open ${isOpenNow(v.horarios_semana,clock)?'is-open':''}`}>{isOpenNow(v.horarios_semana,clock)?'Abierto ahora':'Cerrado'}</span>}</header>{saludo&&<p className="mini-saludo">{amb?.emojis[0]} {saludo} {amb?.emojis[0]}</p>}
  {visiblePromo(v.promo)&&<div className="mini-promo mt-6">{v.promo.link?<a href={safeLink(v.promo.link)} target="_blank" rel="noopener noreferrer">{v.promo.texto}<ArrowUpRight className="size-4 shrink-0"/></a>:<p>{v.promo.texto}</p>}</div>}
  <div className="mini-sections mt-7">{order.filter(s=>s==='resena'||!v.secciones_ocultas.includes(s)).map((key,i)=>sections[key]?<section key={key} className={`mini-section section-${key}`} style={{'--section-index':i} as CSSProperties}>{sections[key]}</section>:null)}</div>
+ {!preview&&<InstallBanner slug={local.slug} nombre={local.nombre} logo={local.logo_url} color=""/>}
  {((v.efectos.contacto&&(wa||tel))||v.efectos.compartir)&&<div className="mini-utilities mt-6">{v.efectos.contacto&&(wa||tel)&&<Button asChild className="mini-link"><a href={wa?whatsappLink(wa,local.whatsapp_msg||`¡Hola ${local.nombre}!`):tel} target={wa?'_blank':undefined} rel="noopener noreferrer" onClick={e=>{if(preview)e.preventDefault();else haptic();}}>{wa?<MessageCircle/>:<Phone/>}<span>{wa?'Agendar por WhatsApp':'Llamar'}</span></a></Button>}{v.efectos.compartir&&<Button type="button" className="mini-link" onClick={()=>void share()}><Share2/><span>Compartir</span></Button>}</div>}
  <p className="mt-10 text-center text-[9px] opacity-50">Hecho con <strong className="font-medium">Digital Business X</strong></p></div></div>;
 }
