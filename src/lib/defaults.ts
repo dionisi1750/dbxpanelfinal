@@ -14,7 +14,7 @@ export function slugify(value: string) {
     .replace(/^-|-$/g, "");
 }
 
-export const SECTION_KEYS = ["resena", "redes", "whatsapp", "ubicacion", "horarios", "galeria", "video", "faq", "extras"];
+export const SECTION_KEYS = ["resena", "redes", "whatsapp", "turnos", "ubicacion", "horarios", "galeria", "video", "faq", "extras"];
 
 export function defaultVisual(): ConfigVisual {
   return {
