@@ -338,7 +338,10 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
 
 function Resumen({ local }: { local: Local }) {
   const stats = useQuery({ queryKey: ["stats", local.id], queryFn: () => api.getStats(local.id) });
-  const qrs = useQuery({ queryKey: ["qrs"], queryFn: api.listQRs });
+  const qrs = useQuery({
+    queryKey: ["qrs", local.id],
+    queryFn: async () => (await api.listQRs()).filter((qr) => qr.local_id === local.id), // solo los QR de ESTE local
+  });
   return (
     <>
       <section className="chart-section">
