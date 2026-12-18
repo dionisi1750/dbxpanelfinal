@@ -376,6 +376,35 @@ export const uploadImage = (file: File) => upload(file, "image");
 export const uploadCarta = (file: File) => upload(file, "pdf");
 
 // ---------- escaneos y estadísticas ----------
+/** Pública: datos mínimos para elegir la mini página al activar una placa. */
+export async function listLocalesPublicos(): Promise<{ id: string; nombre: string }[]> {
+  ensureSupabase();
+  const { data, error } = await supabase.from("locales").select("id,nombre").eq("activo", true).order("nombre");
+  if (error) fail(error, "No pudimos cargar los locales.");
+  return (data ?? []).map((l: any) => ({ id: str(l.id), nombre: str(l.nombre) }));
+}
+
+/** Pública: activa una placa sin cuenta, con el código de activación. */
+export async function activarPlacaPublica(slug: string, codigo: string, destino: { url: string } | { localId: string }): Promise<void> {
+  ensureSupabase();
+  const { data, error } = await supabase.rpc("activar_qr_publico", {
+    _slug: slug,
+    _codigo: codigo,
+    _destino_url: "url" in destino ? destino.url : null,
+    _local_id: "localId" in destino ? destino.localId : null,
+  });
+  if (error) fail(error, "No pudimos activar la placa. Volvé a intentar.");
+  if (data === "ok") return;
+  const mensajes: Record<string, string> = {
+    codigo_invalido: "El código no es correcto.",
+    bloqueado: "Demasiados intentos. Probá de nuevo en 15 minutos.",
+    url_invalida: "Revisá el enlace, no parece válido.",
+    local_invalido: "Ese local no está disponible.",
+    no_disponible: "Esta placa ya fue activada o no existe.",
+  };
+  throw new Error(mensajes[str(data)] ?? "No pudimos activar la placa.");
+}
+
 /** Pública. No cuenta las visitas de quien tiene sesión iniciada (pruebas del propio equipo). */
 export async function registerScan(localId: string): Promise<void> {
   ensureSupabase();

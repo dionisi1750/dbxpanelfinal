@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Link2, Loader2, MessageCircle, QrCode, Store } from "lucide-react";
+import { ArrowRight, Check, Link2, Loader2, MessageCircle, Star, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Brand, Busy, ErrorState, Loading } from "@/components/common";
-import { activarQR, getSession, listLocales, registerQRScan, reiniciarQR, resolveQR } from "@/lib/api";
+import { activarPlacaPublica, activarQR, getSession, listLocales, listLocalesPublicos, registerQRScan, reiniciarQR, resolveQR } from "@/lib/api";
 import { soporteLink } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/q/$slug")({
@@ -74,7 +74,7 @@ function QRRedirect() {
   );
 }
 
-/** Placa impresa que todavía no tiene destino: el admin la activa, el resto ve una pantalla neutra. */
+/** Placa impresa que todavía no tiene destino: el admin la activa con su sesión, el resto con el código. */
 function PlacaSinActivar({ slug }: { slug: string }) {
   const session = useQuery({ queryKey: ["session"], queryFn: getSession });
   if (session.isPending)
@@ -84,19 +84,127 @@ function PlacaSinActivar({ slug }: { slug: string }) {
       </Centered>
     );
   if (session.data?.role === "admin") return <ActivarPlaca slug={slug} />;
+  return <ActivarConCodigo slug={slug} />;
+}
+
+type Opcion = "local" | "resena" | "url";
+
+const OPCIONES = [
+  { id: "local", texto: "Mini página de mi local", Icono: Store },
+  { id: "resena", texto: "Reseñas de Google", Icono: Star },
+  { id: "url", texto: "Otro enlace (web, Instagram, menú…)", Icono: Link2 },
+] as const;
+
+/** Activación sin cuenta: pide el código y deja elegir el destino. */
+function ActivarConCodigo({ slug }: { slug: string }) {
+  const [opcion, setOpcion] = useState<Opcion>("local");
+  const [localId, setLocalId] = useState("");
+  const [url, setUrl] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [listo, setListo] = useState(false);
+  const locales = useQuery({ queryKey: ["locales-publicos"], queryFn: listLocalesPublicos });
+  const falta = !codigo.trim() || (opcion === "local" ? !localId : !url.trim());
+
+  const activar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const u = url.trim();
+      await activarPlacaPublica(slug, codigo, opcion === "local" ? { localId } : { url: /^https?:\/\//i.test(u) ? u : `https://${u}` });
+      setListo(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No pudimos activar la placa.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (listo)
+    return (
+      <Centered>
+        <div className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground">
+          <Check />
+        </div>
+        <h1 className="text-2xl font-semibold">¡Placa activada!</h1>
+        <p className="mt-4 text-sm text-muted-foreground">Ya quedó lista para escanear.</p>
+        <Button className="mt-7" onClick={() => window.location.reload()}>
+          Probar ahora
+        </Button>
+      </Centered>
+    );
+
   return (
     <Centered>
-      <QrCode className="mx-auto mb-5 size-8 text-muted-foreground" />
-      <h1 className="text-2xl font-semibold">Este QR todavía no está activado</h1>
-      <p className="mx-auto mt-4 max-w-sm text-sm text-muted-foreground">
-        Estamos terminando de prepararlo. Si ya lo recibiste y necesitás ayuda, escribinos.
-      </p>
-      <Button asChild className="mt-7">
-        <a href={soporteLink(`Hola, escaneé la placa ${slug} y todavía no está activada.`)} target="_blank" rel="noopener noreferrer">
-          <MessageCircle />
-          Escribir por WhatsApp
-        </a>
-      </Button>
+      <p className="eyebrow mb-3">{slug}</p>
+      <h1 className="text-2xl font-semibold">Activá tu placa</h1>
+      <p className="mt-3 text-sm text-muted-foreground">¿A dónde querés que lleve este QR?</p>
+      <form onSubmit={(e) => void activar(e)} className="mt-6 text-left">
+        <div className="grid gap-2" role="group" aria-label="Tipo de destino">
+          {OPCIONES.map(({ id, texto, Icono }) => (
+            <Button
+              key={id}
+              type="button"
+              variant={opcion === id ? "secondary" : "outline"}
+              aria-pressed={opcion === id}
+              className="h-12 justify-start"
+              onClick={() => setOpcion(id)}
+            >
+              <Icono />
+              {texto}
+            </Button>
+          ))}
+        </div>
+        {opcion === "local" ? (
+          <label className="mt-5 block">
+            <span className="field-label">Tu local</span>
+            <select className="field-input" value={localId} onChange={(e) => setLocalId(e.target.value)}>
+              <option value="">{locales.isPending ? "Cargando locales..." : "Elegí un local"}</option>
+              {(locales.data ?? []).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nombre}
+                </option>
+              ))}
+            </select>
+            {locales.isError && <span className="mt-2 block text-[11px] text-destructive">{locales.error.message}</span>}
+          </label>
+        ) : (
+          <label className="mt-5 block">
+            <span className="field-label">{opcion === "resena" ? "Enlace para dejar reseña" : "Enlace de destino"}</span>
+            <input
+              className="field-input"
+              inputMode="url"
+              autoCapitalize="none"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder={opcion === "resena" ? "g.page/r/.../review" : "instagram.com/tunegocio"}
+            />
+          </label>
+        )}
+        <label className="mt-4 block">
+          <span className="field-label">Código de activación</span>
+          <input className="field-input uppercase" autoComplete="off" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        </label>
+        {error && (
+          <p role="alert" className="mt-4 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="mt-6 h-11 w-full" disabled={busy || falta}>
+          {busy ? <Busy>Activando...</Busy> : "Activar placa"}
+        </Button>
+      </form>
+      <a
+        href={soporteLink(`Hola, necesito ayuda para activar la placa ${slug}.`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-5 inline-flex items-center gap-2 text-xs text-muted-foreground"
+      >
+        <MessageCircle className="size-4" />
+        Pedir ayuda por WhatsApp
+      </a>
     </Centered>
   );
 }
