@@ -227,7 +227,7 @@ export function TurnosInbox({ localId, cfg, nombreLocal }: { localId: string; cf
   const q = useQuery({
     queryKey: ["turnos-lista", localId],
     queryFn: () => api.listarTurnos(localId, sumarDias(hoy, -60), sumarDias(hoy, 330)),
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
   });
   const cambiar = useMutation({
     mutationFn: ({ id, estado }: { id: string; estado: TurnoEstado }) => api.cambiarEstadoTurno(id, estado),
@@ -346,7 +346,7 @@ export function TurnosPanel({ localId, nombreLocal, whatsappLocal }: { localId: 
   const q = useQuery({ queryKey: ["turnos-config-edit", localId], queryFn: () => api.getTurnosConfig(localId) });
   const [cfg, setCfg] = useState<TurnosConfig | null>(null);
   const [vista, setVista] = useState<"turnos" | "config" | "guia" | null>(null);
-  const resumen = useQuery({ queryKey: ["turnos-resumen", localId], queryFn: () => api.resumenTurnos(localId), refetchInterval: 30_000 });
+  const resumen = useQuery({ queryKey: ["turnos-resumen", localId], queryFn: () => api.resumenTurnos(localId), refetchInterval: 10_000 });
 
   useEffect(() => {
     if (!q.isSuccess) return;

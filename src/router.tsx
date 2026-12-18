@@ -5,7 +5,7 @@ import { routeTree } from "./routeTree.gen";
 export const getRouter = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: 1 },
+      queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: 1 },
     },
   });
   return createRouter({

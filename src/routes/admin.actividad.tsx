@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorState, Loading } from "@/components/common";
-import { getSession, listAuditoria } from "@/lib/api";
+import { getSession, limpiarAuditoria, listAuditoria } from "@/lib/api";
 import { pageHead } from "@/lib/meta";
 import type { Auditoria } from "@/lib/types";
 
@@ -67,11 +67,15 @@ function Actividad() {
       <p className="mt-2 max-w-xl text-[13px] text-muted-foreground">
         Qué modificó cada cliente en su panel y cuándo. Sirve para resolver errores: se guardan los campos cambiados, no contraseñas ni datos de acceso.
       </p>
-      <div className="mt-6 max-w-xs">
+      <div className="mt-6 flex max-w-xl flex-wrap items-center gap-3">
         <select className="field-input" aria-label="Filtrar por local" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
           <option value="">Todos los locales</option>
           {locales.map((l) => <option key={l}>{l}</option>)}
         </select>
+        <button type="button" className="rounded-md border px-3 py-2 text-xs" disabled={!items.length} onClick={() => {
+          if (window.confirm(`¿Borrar ${filtro ? `el historial de ${filtro}` : "TODO el historial"}? No se puede deshacer.`))
+            void limpiarAuditoria(filtro || undefined).then(() => { setFiltro(""); void query.refetch(); }).catch((e: Error) => window.alert(e.message));
+        }}>{filtro ? "Limpiar este local" : "Limpiar todo"}</button>
       </div>
       <div className="mt-6">
         {query.isPending ? (

@@ -28,6 +28,10 @@ export interface ConfigVisual {
   promo: { activo: boolean; texto: string; link: string; vence: string };
   horarios_semana: { dia: number; turnos: { desde: string; hasta: string }[] }[];
   texto_boton_resena: string;
+  marca?: { titulo?: string; favicon?: string };
+  textos?: Record<string, string>;
+  separacion?: number;
+  orden_redes?: string[];
   logo: { forma: "diseno" | "circulo" | "redondeado" | "libre"; tam: number; borde: boolean };
   ambientacion: { tipo: string; activa: boolean; mensaje: string; desde: string; hasta: string };
 }

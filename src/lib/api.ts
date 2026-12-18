@@ -869,3 +869,10 @@ export async function cambiarEstadoTurno(id: string, estado: TurnoEstado): Promi
   const { error } = await supabase.rpc("turnos_cambiar_estado", { _id: id, _estado: estado });
   if (error) turnoError(error, "No pudimos cambiar el estado del turno.");
 }
+
+export async function limpiarAuditoria(localNombre?: string): Promise<void> {
+  await requireUser();
+  const base = supabase.from("auditoria").delete();
+  const { error } = await (localNombre ? base.eq("local_nombre", localNombre) : base.gt("id", 0));
+  if (error) fail(error, "No pudimos limpiar el historial.");
+}

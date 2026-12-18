@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getLocalBySlug, registerScan } from "@/lib/api";
 import { MiniPage, googleReview, safeLink } from "@/components/mini-page";
 import { Brand, ErrorState, MiniAvatar } from "@/components/common";
+import { useMarca } from "@/lib/marca";
 import { pageHead } from "@/lib/meta";
 export const Route = createFileRoute("/$slug")({
   head: ({ params }) =>
@@ -27,6 +28,7 @@ function PublicPage() {
   });
   const scanned = useRef("");
   const local = query.data;
+  useMarca(local);
   useEffect(() => {
     if (!local || scanned.current === local.id) return;
     scanned.current = local.id;

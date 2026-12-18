@@ -7,17 +7,17 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const DIAS_OCULTO = 14;
 const clave = (slug: string) => `dbx_install_${slug}`;
 
 /**
  * Aviso para guardar la mini página en la pantalla de inicio del celular.
  * - Android/Chrome: usa el instalador del navegador.
  * - iPhone y otros: muestra los pasos manuales.
- * Se muestra una sola vez cada 14 días, solo en celulares y nunca dentro de la vista previa.
+ * Aparece en grande y después queda fijo abajo; solo en celulares y nunca dentro de la vista previa.
  */
 export function InstallBanner({ slug, nombre, logo, color }: { slug: string; nombre: string; logo: string; color: string }) {
   const [visible, setVisible] = useState(false);
+  const [mini, setMini] = useState(false);
   const [pasos, setPasos] = useState(false);
   const evento = useRef<InstallEvent | null>(null);
   const esIOS = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -27,10 +27,7 @@ export function InstallBanner({ slug, nombre, logo, color }: { slug: string; nom
     if (!slug || !esMovil || window.self !== window.top) return;
     const instalada = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
     if (instalada) return;
-    try {
-      const guardado = Number(localStorage.getItem(clave(slug)) || 0);
-      if (guardado && Date.now() - guardado < DIAS_OCULTO * 86400000) return;
-    } catch { /* sin almacenamiento: igual mostramos el aviso */ }
+    try { if (localStorage.getItem(clave(slug))) setMini(true); } catch { /* sin almacenamiento */ }
 
     // Manifiesto propio de esta mini página: nombre, ícono e inicio en /slug.
     const origen = window.location.origin;
@@ -49,7 +46,7 @@ export function InstallBanner({ slug, nombre, logo, color }: { slug: string; nom
 
     const alEvento = (e: Event) => { e.preventDefault(); evento.current = e as InstallEvent; };
     window.addEventListener("beforeinstallprompt", alEvento);
-    const timer = window.setTimeout(() => setVisible(true), 6000);
+    const timer = window.setTimeout(() => setVisible(true), 2500);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("beforeinstallprompt", alEvento);
@@ -58,8 +55,15 @@ export function InstallBanner({ slug, nombre, logo, color }: { slug: string; nom
     };
   }, [slug, nombre, logo, color, esMovil]);
 
+  useEffect(() => {
+    if (!visible || mini || pasos) return;
+    const t = window.setTimeout(() => setMini(true), 10000);
+    return () => window.clearTimeout(t);
+  }, [visible, mini, pasos]);
+
   const cerrar = () => {
-    setVisible(false);
+    setMini(true);
+    setPasos(false);
     try { localStorage.setItem(clave(slug), String(Date.now())); } catch { /* nada que hacer */ }
   };
   const guardar = async () => {
@@ -68,17 +72,28 @@ export function InstallBanner({ slug, nombre, logo, color }: { slug: string; nom
       await e.prompt();
       const r = await e.userChoice;
       evento.current = null;
-      if (r.outcome === "accepted") return cerrar();
+      if (r.outcome === "accepted") return setVisible(false);
     }
+    setMini(false);
     setPasos(true);
   };
 
   if (!visible) return null;
+  if (mini)
+    return (
+      <>
+        <div className="h-24" aria-hidden="true" />
+        <div className="install-banner install-mini">
+          <p className="min-w-0 flex-1 text-xs"><strong className="block text-sm">Tené {nombre} a un toque</strong>Guardalo y pedí, consultá o volvé sin buscar.</p>
+          <Button type="button" size="sm" className="install-primary" onClick={() => void guardar()}><Download />Guardar</Button>
+        </div>
+      </>
+    );
   return (
     <div className="install-banner" role="dialog" aria-label="Guardar esta página en tu celular">
       <button type="button" className="install-close" aria-label="Cerrar" onClick={cerrar}><X /></button>
-      <p className="text-sm font-semibold">¿Querés guardar {nombre} en tu celular?</p>
-      <p className="mt-1 text-xs opacity-75">Así tenés a mano sus datos, horarios y contacto, como una app.</p>
+      <p className="text-sm font-semibold">Que {nombre} no se te pierda</p>
+      <p className="mt-1 text-xs opacity-75">Guardalo ahora: WhatsApp, horarios y novedades a un toque, sin buscar ni escribir nada.</p>
       {pasos ? (
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs opacity-90">
           {esIOS ? (

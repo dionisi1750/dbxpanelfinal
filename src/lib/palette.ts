@@ -85,29 +85,46 @@ export async function extraerPaleta(file: File | Blob): Promise<Paleta> {
   return { colores, acento, secundario };
 }
 
-export function disenoDesdePaleta(p: Paleta): { plantilla: string; visual: ConfigVisual } {
-  const claro = luminance(p.acento) < 0.55;
-  const plantilla = claro ? "minimalista" : "oscuro";
+const contraste = (a: RGB, b: RGB) => {
+  const L = (c: RGB) => { const [r, g, bl] = c.map((x) => { const n = x / 255; return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }) as RGB; return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+  const [x, y] = [L(a), L(b)].sort((m, n) => n - m) as [number, number];
+  return (x + 0.05) / (y + 0.05);
+};
+/** Aclara u oscurece el color hasta que se lea bien sobre el fondo. */
+const legible = (c: RGB, fondo: RGB): RGB => {
+  const hacia: RGB = luminance(fondo) < 0.5 ? [255, 255, 255] : [0, 0, 0];
+  let out = c;
+  for (let t = 0.08; contraste(out, fondo) < 4.5 && t <= 1; t += 0.08) out = mix(c, hacia, t);
+  return out;
+};
+
+export function disenoDesdePaleta(p: Paleta): { plantilla: string; visual: ConfigVisual; explicacion: string[] } {
+  const [r, g, b] = p.acento;
+  const sat = saturation(p.acento);
+  const estilo =
+    sat < 0.25 ? { claro: false, fuente: "elegant", radio: 4, botones: "contorno", sep: 14, tono: "Logo neutro: diseño sobrio y elegante, con botones de contorno y esquinas rectas." }
+    : r > b && g > b * 0.9 ? { claro: true, fuente: "friendly", radio: 22, botones: "sombra", sep: 14, tono: "Colores cálidos: fondo claro, formas redondeadas y botones con sombra, cercano y apetecible." }
+    : b >= r && b >= g ? { claro: false, fuente: "modern", radio: 12, botones: "vidrio", sep: 12, tono: "Colores fríos: fondo profundo y botones tipo vidrio, con aire moderno." }
+    : { claro: true, fuente: "modern", radio: 16, botones: "solido", sep: 16, tono: "Color con carácter: fondo claro y limpio para que el logo sea el protagonista." };
+  const plantilla = estilo.claro ? "minimalista" : "oscuro";
   const base = presetVisual(plantilla);
-  const acento = toHex(p.acento);
+  const fondo = estilo.claro ? mix(p.acento, [255, 255, 255], 0.93) : mix(p.acento, [10, 10, 14], 0.86);
+  const acento = legible(p.acento, fondo);
   const visual: ConfigVisual = {
-    ...base,
-    plantilla,
-    tema: claro ? "claro" : "oscuro",
-    acento,
-    fuente: "modern",
-    radio: 14,
-    estilo_botones: "solido",
-    fondo: claro
-      ? { ...base.fondo, tipo: "color", valor: toHex(mix(p.acento, [255, 255, 255], 0.92)) }
-      : {
-          ...base.fondo,
-          tipo: "degradado",
-          colores: [toHex(mix(p.acento, [0, 0, 0], 0.82)), toHex(mix(p.secundario, [0, 0, 0], 0.88))],
-          angulo: 160,
-        },
+    ...base, plantilla,
+    tema: estilo.claro ? "claro" : "oscuro",
+    acento: toHex(acento),
+    fuente: estilo.fuente, radio: estilo.radio, estilo_botones: estilo.botones, separacion: estilo.sep,
+    fondo: estilo.claro
+      ? { ...base.fondo, tipo: "color", valor: toHex(fondo) }
+      : { ...base.fondo, tipo: "degradado", colores: [toHex(fondo), toHex(mix(p.secundario, [0, 0, 0], 0.9))], angulo: 165 },
     colores: { texto: "", tarjeta: "" },
-    efectos: { ...base.efectos, orbita: true },
+    efectos: { ...base.efectos, orbita: false },
   };
-  return { plantilla, visual };
+  const explicacion = [
+    estilo.tono,
+    `Acento ${toHex(acento)}, tomado de tu logo${toHex(acento) === toHex(p.acento) ? "" : " y ajustado para que se lea bien"}.`,
+    `Fondo teñido con el mismo color y ${estilo.sep}px de aire entre tarjetas.`,
+  ];
+  return { plantilla, visual, explicacion };
 }
