@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMarca } from "@/lib/marca";
 import { useNavigate } from "@tanstack/react-router";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip, CartesianGrid } from "recharts";
 import {
@@ -16,8 +17,7 @@ import {
   Users,
   ExternalLink,
   Image as ImageIcon,
-  CalendarCheck,
-} from "lucide-react";
+  CalendarCheck, Sun, Moon, RefreshCw } from "lucide-react";
 import { TurnosPanel } from "./turnos-editor";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
@@ -64,8 +64,19 @@ const buildPatch = (f: LocalInput) => ({
     promo: f.config_visual.promo,
     horarios_semana: f.config_visual.horarios_semana,
     ambientacion: f.config_visual.ambientacion,
+    marca: f.config_visual.marca ?? {},
   },
 });
+
+function BotonTema() {
+  const [light, setLight] = useState(() => localStorage.getItem("dbx-theme") === "light");
+  useEffect(() => { document.documentElement.classList.toggle("light", light); localStorage.setItem("dbx-theme", light ? "light" : "dark"); }, [light]);
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={() => setLight(!light)} aria-label={light ? "Usar tema oscuro" : "Usar tema claro"}>
+      {light ? <Moon /> : <Sun />}
+    </Button>
+  );
+}
 
 export function ClientPanel({ acceso, user }: { acceso: MiAcceso; user: Usuario }) {
   const query = useQuery({ queryKey: ["client-local", acceso.local_id], queryFn: () => api.getLocal(acceso.local_id) });
@@ -88,6 +99,7 @@ export function ClientPanel({ acceso, user }: { acceso: MiAcceso; user: Usuario 
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <BotonTema />
           <Button asChild variant="outline" size="sm">
             <a href={soporteLink(`Hola, necesito ayuda con el panel de ${acceso.nombre}.`)} target="_blank" rel="noopener noreferrer">
               <LifeBuoy />
@@ -180,6 +192,15 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
     { id: "ayuda", label: "Ayuda", icon: LifeBuoy },
   ];
   const wa = normalizeWhatsapp(form.whatsapp);
+  useMarca(form);
+  const [recargando, setRecargando] = useState(false);
+  const recargar = async () => {
+    setRecargando(true);
+    await client.refetchQueries({ type: "active" });
+    setRecargando(false);
+    toast.success("Datos actualizados");
+  };
+  const marca = v.marca ?? {};
 
   return (
     <>
@@ -188,12 +209,18 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           <p className="eyebrow mb-2">Panel de tu página</p>
           <h1 className="text-[28px] font-semibold">{local.nombre}</h1>
         </div>
+        <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={recargando} onClick={() => void recargar()}>
+          <RefreshCw className={recargando ? "animate-spin" : ""} />
+          Recargar página
+        </Button>
         <Button asChild variant="outline" size="sm">
           <a href={localLink(local.slug)} target="_blank" rel="noopener noreferrer">
             <ExternalLink />
             Ver mi página
           </a>
         </Button>
+        </div>
       </div>
       <nav className="client-tabs mt-6" aria-label="Secciones del panel">
         {tabs
@@ -210,6 +237,26 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           {tab === "resumen" && <Resumen local={local} />}
           {tab === "datos" && (
             <>
+              <section className="form-section">
+                <h2>Tu marca en el navegador</h2>
+                <p className="section-caption">El nombre y el ícono de la pestaña de tu página.</p>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Nombre de la pestaña" hint="Vacío: se usa el nombre de tu local.">
+                    <input className="field-input" maxLength={60} value={marca.titulo ?? ""} placeholder={form.nombre} onChange={(e) => setVisual({ ...v, marca: { ...marca, titulo: e.target.value } })} />
+                  </Field>
+                  <Field label="Favicon" hint="Imagen cuadrada. Vacío: se usa tu logo.">
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="field-input" disabled={uploading} onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploading(true);
+                      api.uploadImage(file)
+                        .then((url) => setForm((p) => ({ ...p, config_visual: { ...p.config_visual, marca: { ...p.config_visual.marca, favicon: url } } })))
+                        .catch(() => toast.error("No pudimos subir el ícono."))
+                        .finally(() => setUploading(false));
+                    }} />
+                  </Field>
+                </div>
+              </section>
               <section className="form-section">
                 <h2>Datos de tu local</h2>
                 <p className="section-caption">Lo que tus clientes ven y usan para contactarte.</p>
@@ -337,8 +384,11 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
 }
 
 function Resumen({ local }: { local: Local }) {
-  const stats = useQuery({ queryKey: ["stats", local.id], queryFn: () => api.getStats(local.id) });
-  const qrs = useQuery({ queryKey: ["qrs"], queryFn: api.listQRs });
+  const stats = useQuery({ queryKey: ["stats", local.id], queryFn: () => api.getStats(local.id), refetchInterval: 10_000 });
+  const qrs = useQuery({
+    queryKey: ["qrs", local.id],
+    queryFn: async () => (await api.listQRs()).filter((qr) => qr.local_id === local.id), // solo los QR de ESTE local
+  });
   return (
     <>
       <section className="chart-section">

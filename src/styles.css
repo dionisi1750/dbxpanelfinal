@@ -966,3 +966,8 @@ textarea.field-input {
 .turno-estado[data-estado="pendiente"] { background: #fde68a; color: #78350f; }
 .turno-estado[data-estado="confirmado"] { background: #bbf7d0; color: #14532d; }
 .turno-estado[data-estado="cancelado"] { background: #fecaca; color: #7f1d1d; }
+
+.mini-page .mini-sections, .mini-page .mini-links-grid { gap: var(--mini-gap, 12px); }
+.mini-page [data-drag] { cursor: grab; }
+.mini-page [data-drag] a { pointer-events: none; }
+.install-mini { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
