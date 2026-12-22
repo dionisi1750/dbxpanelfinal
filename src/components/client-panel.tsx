@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMarca } from "@/lib/marca";
 import { useNavigate } from "@tanstack/react-router";
@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   CalendarCheck, Sun, Moon, RefreshCw } from "lucide-react";
 import { TurnosPanel } from "./turnos-editor";
+import { Inicio } from "./client-extras";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Brand, Busy, ErrorState, Loading } from "./common";
@@ -183,7 +184,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
   };
 
   const tabs: { id: Tab; label: string; icon: typeof BarChart3; hidden?: boolean }[] = [
-    { id: "resumen", label: "Resumen", icon: BarChart3 },
+    { id: "resumen", label: "Inicio", icon: BarChart3 },
     { id: "datos", label: "Mis datos", icon: FileText },
     { id: "contenido", label: "Contenido", icon: ImageIcon },
     { id: "ambientaciones", label: "Ambientaciones", icon: Sparkles },
@@ -201,6 +202,14 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
     toast.success("Datos actualizados");
   };
   const marca = v.marca ?? {};
+  const avisos = useQuery({ queryKey: ["turnos-resumen", local.id], queryFn: () => api.resumenTurnos(local.id), refetchInterval: 10_000, retry: false });
+  const pendientes = avisos.data?.pendientes ?? 0;
+  const antes = useRef<number | null>(null);
+  useEffect(() => {
+    if (avisos.data === undefined) return;
+    if (antes.current !== null && pendientes > antes.current) toast.info("Llegó un turno nuevo", { action: { label: "Ver", onClick: () => setTab("turnos") } });
+    antes.current = pendientes;
+  }, [pendientes, avisos.data]);
 
   return (
     <>
@@ -229,12 +238,18 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
             <Button key={t.id} type="button" size="sm" variant={tab === t.id ? "outline" : "ghost"} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
               <t.icon />
               {t.label}
+              {t.id === "turnos" && pendientes > 0 && <span className="ml-1 rounded-full bg-destructive px-1.5 text-[9px] font-semibold text-white">{pendientes}</span>}
             </Button>
           ))}
       </nav>
       <div className={`mt-8 ${editable ? "studio-grid" : ""}`}>
         <div className="min-w-0">
-          {tab === "resumen" && <Resumen local={local} />}
+          {tab === "resumen" && (
+            <>
+              <Inicio local={local} form={form} go={setTab} />
+              <div className="mt-8"><Resumen local={local} /></div>
+            </>
+          )}
           {tab === "datos" && (
             <>
               <section className="form-section">
