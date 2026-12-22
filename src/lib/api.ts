@@ -914,3 +914,9 @@ export async function exportarCopia(): Promise<Record<string, unknown>> {
   const [locales, local_admin, pagos, local_accesos, auditoria] = await Promise.all([tabla("locales"), tabla("local_admin"), tabla("pagos"), tabla("local_accesos"), tabla("auditoria")]);
   return { generado: new Date().toISOString(), locales, local_admin, pagos, local_accesos, auditoria };
 }
+export async function listTodosPagos(): Promise<Pago[]> {
+  await requireUser();
+  const { data, error } = await supabase.from("pagos").select("id,local_id,fecha,monto,nota").order("fecha", { ascending: false }).limit(5000);
+  if (error) fail(error, "No pudimos cargar los pagos.");
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, local_id: r.local_id, fecha: String(r.fecha).slice(0, 10), monto: r.monto == null ? null : Number(r.monto), nota: str(r.nota) }));
+}
