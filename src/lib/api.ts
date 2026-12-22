@@ -876,3 +876,41 @@ export async function limpiarAuditoria(localNombre?: string): Promise<void> {
   const { error } = await (localNombre ? base.eq("local_nombre", localNombre) : base.gt("id", 0));
   if (error) fail(error, "No pudimos limpiar el historial.");
 }
+
+// ---------- cartera de clientes (solo admin) ----------
+export interface LocalAdmin { local_id: string; pagado_hasta: string | null; monto_mensual: number | null; notas: string }
+export interface Pago { id: string; local_id: string; fecha: string; monto: number | null; nota: string }
+
+export async function listLocalAdmin(): Promise<LocalAdmin[]> {
+  await requireUser();
+  const { data, error } = await supabase.from("local_admin").select("local_id,pagado_hasta,monto_mensual,notas");
+  if (error) fail(error, "No pudimos cargar los datos de cobro.");
+  return ((data ?? []) as any[]).map((r) => ({ local_id: r.local_id, pagado_hasta: r.pagado_hasta ?? null, monto_mensual: r.monto_mensual == null ? null : Number(r.monto_mensual), notas: str(r.notas) }));
+}
+export async function saveLocalAdmin(row: LocalAdmin): Promise<void> {
+  await requireUser();
+  const { error } = await supabase.from("local_admin").upsert({ ...row, updated_at: new Date().toISOString() });
+  if (error) fail(error, "No pudimos guardar la ficha.");
+}
+export async function listPagos(localId: string): Promise<Pago[]> {
+  await requireUser();
+  const { data, error } = await supabase.from("pagos").select("id,local_id,fecha,monto,nota").eq("local_id", localId).order("fecha", { ascending: false }).limit(50);
+  if (error) fail(error, "No pudimos cargar los pagos.");
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, local_id: r.local_id, fecha: String(r.fecha).slice(0, 10), monto: r.monto == null ? null : Number(r.monto), nota: str(r.nota) }));
+}
+export async function addPago(localId: string, monto: number | null, nota: string): Promise<void> {
+  await requireUser();
+  const { error } = await supabase.from("pagos").insert({ local_id: localId, monto, nota });
+  if (error) fail(error, "No pudimos registrar el pago.");
+}
+/** Copia de seguridad de la cartera: locales, cobros, pagos, accesos y actividad. */
+export async function exportarCopia(): Promise<Record<string, unknown>> {
+  await requireUser();
+  const tabla = async (nombre: string, max = 10000) => {
+    const { data, error } = await supabase.from(nombre).select("*").limit(max);
+    if (error) fail(error, `No pudimos leer ${nombre}.`);
+    return data ?? [];
+  };
+  const [locales, local_admin, pagos, local_accesos, auditoria] = await Promise.all([tabla("locales"), tabla("local_admin"), tabla("pagos"), tabla("local_accesos"), tabla("auditoria")]);
+  return { generado: new Date().toISOString(), locales, local_admin, pagos, local_accesos, auditoria };
+}

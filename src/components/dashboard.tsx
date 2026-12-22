@@ -48,6 +48,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "./ui/dropdown-menu";
+import { Cartera } from "./admin-cartera";
 import { Footer, MiniAvatar, Loading, ErrorState, localLink, Busy } from "./common";
 import { listLocales, getStats, duplicateLocal, deleteLocal } from "@/lib/api";
 import type { Local } from "@/lib/types";
@@ -195,6 +196,7 @@ export function Dashboard() {
           </div>
         </div>
       </section>
+      <Cartera locales={locales.data} />
       <section className="chart-section mt-5" aria-label="Gráfico de escaneos por día">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div>
