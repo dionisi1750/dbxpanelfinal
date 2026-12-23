@@ -17,9 +17,10 @@ import {
   Users,
   ExternalLink,
   Image as ImageIcon,
-  CalendarCheck, Sun, Moon, RefreshCw } from "lucide-react";
+  CalendarCheck, Sun, Moon, RefreshCw, Wand2 } from "lucide-react";
 import { TurnosPanel } from "./turnos-editor";
 import { Inicio } from "./client-extras";
+import { Asistente } from "./studio/asistente";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Brand, Busy, ErrorState, Loading } from "./common";
@@ -34,7 +35,7 @@ import { SOPORTE_WHATSAPP_VISIBLE, normalizeWhatsapp, soporteLink } from "@/lib/
 import { localLink } from "./common";
 import type { Local, LocalInput, MiAcceso, Usuario } from "@/lib/types";
 
-type Tab = "resumen" | "datos" | "contenido" | "ambientaciones" | "turnos" | "equipo" | "ayuda";
+type Tab = "resumen" | "diseno" | "datos" | "contenido" | "ambientaciones" | "turnos" | "equipo" | "ayuda";
 
 const toInput = (local: Local): LocalInput => {
   const { id: _id, owner_id: _owner, created_at: _c, updated_at: _u, escaneos_total: _t, ...rest } = local;
@@ -42,7 +43,9 @@ const toInput = (local: Local): LocalInput => {
 };
 
 /** Solo estos campos viajan al servidor: el diseño nunca los acompaña. */
-const buildPatch = (f: LocalInput) => ({
+const DISENO_KEYS = ["acento", "tema", "estilo_botones", "fondo", "plantilla", "colores", "fuente", "radio", "alineacion", "disposicion", "orden_secciones", "efectos", "textos", "separacion", "texto_boton_resena"] as const;
+const buildPatch = (f: LocalInput, diseno = false) => ({
+  ...(diseno ? { diseno: f.diseno } : {}),
   nombre: f.nombre,
   review_url: f.review_url,
   place_id: f.place_id,
@@ -66,6 +69,7 @@ const buildPatch = (f: LocalInput) => ({
     horarios_semana: f.config_visual.horarios_semana,
     ambientacion: f.config_visual.ambientacion,
     marca: f.config_visual.marca ?? {},
+    ...(diseno ? Object.fromEntries(DISENO_KEYS.map((k) => [k, f.config_visual[k]])) : {}),
   },
 });
 
@@ -133,8 +137,10 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
   const [saved, setSaved] = useState<string>(() => JSON.stringify(buildPatch(toInput(local))));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const dirty = useMemo(() => JSON.stringify(buildPatch(form)) !== saved, [form, saved]);
-  const editable = tab === "datos" || tab === "contenido" || tab === "ambientaciones";
+  const [tocoDiseno, setTocoDiseno] = useState(false);
+  const [antes, setAntes] = useState<LocalInput | null>(null);
+  const dirty = useMemo(() => JSON.stringify(buildPatch(form, tocoDiseno)) !== saved, [form, saved, tocoDiseno]);
+  const editable = tab === "datos" || tab === "contenido" || tab === "ambientaciones" || tab === "diseno";
   const v = form.config_visual;
   const set = <K extends keyof LocalInput>(key: K, value: LocalInput[K]) => setForm((p) => ({ ...p, [key]: value }));
   const setVisual = (next: LocalInput["config_visual"]) => setForm((p) => ({ ...p, config_visual: next }));
@@ -147,10 +153,12 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
         throw new Error("Completá el texto y el enlace de todos los botones extra.");
       if (v.faq.some((f) => !f.pregunta.trim() || !f.respuesta.trim()))
         throw new Error("Completá todas las preguntas y respuestas.");
-      const updated = await api.clienteActualizarLocal(local.id, buildPatch(form));
+      const updated = await api.clienteActualizarLocal(local.id, buildPatch(form, tocoDiseno));
       const next = toInput({ ...updated, escaneos_total: 0 });
       setForm((p) => ({ ...p, whatsapp: next.whatsapp }));
-      setSaved(JSON.stringify(buildPatch({ ...form, whatsapp: next.whatsapp })));
+      setSaved(JSON.stringify(buildPatch({ ...form, whatsapp: next.whatsapp }, false)));
+      setTocoDiseno(false);
+      setAntes(null);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["client-local"] }),
         client.invalidateQueries({ queryKey: ["public-local"] }),
@@ -185,6 +193,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
 
   const tabs: { id: Tab; label: string; icon: typeof BarChart3; hidden?: boolean }[] = [
     { id: "resumen", label: "Inicio", icon: BarChart3 },
+    { id: "diseno", label: "Diseño", icon: Wand2 },
     { id: "datos", label: "Mis datos", icon: FileText },
     { id: "contenido", label: "Contenido", icon: ImageIcon },
     { id: "ambientaciones", label: "Ambientaciones", icon: Sparkles },
@@ -238,6 +247,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
             <Button key={t.id} type="button" size="sm" variant={tab === t.id ? "outline" : "ghost"} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
               <t.icon />
               {t.label}
+              {t.id === "diseno" && <span className="ml-1 rounded-full bg-primary px-1.5 text-[9px] font-semibold text-primary-foreground">Nuevo</span>}
               {t.id === "turnos" && pendientes > 0 && <span className="ml-1 rounded-full bg-destructive px-1.5 text-[9px] font-semibold text-white">{pendientes}</span>}
             </Button>
           ))}
@@ -249,6 +259,17 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
               <Inicio local={local} form={form} go={setTab} />
               <div className="mt-8"><Resumen local={local} /></div>
             </>
+          )}
+          {tab === "diseno" && (
+            <div className="space-y-5">
+              <Asistente cliente form={form} onChange={(f) => { setAntes((a) => a ?? form); setForm(f); setTocoDiseno(true); }} />
+              {antes && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-surface p-4 text-xs">
+                  <span>Probaste un diseño nuevo. Todavía <strong>no está publicado</strong>: tocá «Guardar cambios» cuando te guste.</span>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setForm(antes); setAntes(null); setTocoDiseno(false); }}>Volver al diseño anterior</Button>
+                </div>
+              )}
+            </div>
           )}
           {tab === "datos" && (
             <>
@@ -390,7 +411,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
             <div className="phone-frame">
               <MiniPage local={form} preview />
             </div>
-            <p className="mt-4 text-center text-[10px] text-muted-foreground">El diseño lo gestiona Digital Business X.</p>
+            <p className="mt-4 text-center text-[10px] text-muted-foreground">Vista previa en vivo de tu página.</p>
           </aside>
         )}
       </div>
@@ -546,7 +567,7 @@ function Equipo({ localId }: { localId: string }) {
   return (
     <section className="form-section">
       <h2>Personas con acceso</h2>
-      <p className="section-caption">Sumá hasta 5 personas de tu equipo. Podrán editar tus datos y contenido, pero no el diseño.</p>
+      <p className="section-caption">Sumá hasta 5 personas de tu equipo. Podrán editar los datos, el contenido y el diseño de tu página.</p>
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -598,7 +619,7 @@ const GUIA: { titulo: string; texto: string }[] = [
   { titulo: "¿Cómo activo una ambientación de temporada?", texto: "Entrá a «Ambientaciones», elegí la fecha (Navidad, Pascuas, etc.) y dejala activa. Con las fechas cargadas se prende y se apaga sola." },
   { titulo: "¿Cómo veo cuánta gente entró?", texto: "En «Resumen» ves las visitas totales y de los últimos 30 días, y los escaneos de cada uno de tus códigos QR." },
   { titulo: "¿Cómo sumo a alguien de mi equipo?", texto: "En «Mi equipo» escribí su email y tocá «Invitar». Le llega un mail para elegir su contraseña. Solo el titular puede sumar o quitar personas." },
-  { titulo: "¿Puedo cambiar el diseño o el logo?", texto: "El diseño, los colores y el logo los gestiona Digital Business X para que tu página siempre se vea bien. Escribinos por WhatsApp y lo hacemos juntos." },
+  { titulo: "¿Cómo cambio el diseño de mi página?", texto: "Entrá a «Diseño» y tocá «Crear mi diseño»: el asistente analiza tu logo y arma colores, estilo, animaciones y orden. Podés probar otras variantes y volver al diseño anterior antes de guardar. El logo lo cambiamos nosotros: escribinos por WhatsApp." },
   { titulo: "Reseñas de Google", texto: "El botón de reseña le aparece a todas las personas por igual. Google no permite pedir solo reseñas buenas ni ofrecer premios o descuentos a cambio." },
 ];
 

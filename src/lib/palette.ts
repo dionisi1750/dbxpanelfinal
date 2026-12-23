@@ -2,16 +2,16 @@
 import { presetVisual } from "./defaults";
 import type { ConfigVisual } from "./types";
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-const toHex = ([r, g, b]: RGB) => `#${[r, g, b].map((c) => clamp(c).toString(16).padStart(2, "0")).join("")}`;
-const luminance = ([r, g, b]: RGB) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-const saturation = ([r, g, b]: RGB) => {
+export const toHex = ([r, g, b]: RGB) => `#${[r, g, b].map((c) => clamp(c).toString(16).padStart(2, "0")).join("")}`;
+export const luminance = ([r, g, b]: RGB) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+export const saturation = ([r, g, b]: RGB) => {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   return max === 0 ? 0 : (max - min) / max;
 };
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const distance = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 export interface Paleta {
@@ -91,7 +91,7 @@ const contraste = (a: RGB, b: RGB) => {
   return (x + 0.05) / (y + 0.05);
 };
 /** Aclara u oscurece el color hasta que se lea bien sobre el fondo. */
-const legible = (c: RGB, fondo: RGB): RGB => {
+export const legible = (c: RGB, fondo: RGB): RGB => {
   const hacia: RGB = luminance(fondo) < 0.5 ? [255, 255, 255] : [0, 0, 0];
   let out = c;
   for (let t = 0.08; contraste(out, fondo) < 4.5 && t <= 1; t += 0.08) out = mix(c, hacia, t);

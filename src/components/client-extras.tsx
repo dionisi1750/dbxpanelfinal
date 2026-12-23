@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, MessageCircle, QrCode, Share2 } from "lucide-react";
+import { Check, Download, MessageCircle, QrCode, Share2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import * as api from "@/lib/api";
@@ -8,7 +8,7 @@ import { localLink } from "./common";
 import { ahoraAR, horaCorta, NOMBRE_DIA, sumarDias } from "@/lib/turnos";
 import type { Local, LocalInput } from "@/lib/types";
 
-type Destino = "datos" | "contenido" | "ambientaciones" | "turnos";
+type Destino = "datos" | "contenido" | "ambientaciones" | "turnos" | "diseno";
 
 const suma = (xs: { cantidad: number }[]) => xs.reduce((s, x) => s + x.cantidad, 0);
 
@@ -52,6 +52,10 @@ export function Inicio({ local, form, go }: { local: Local; form: LocalInput; go
 
   return (
     <div className="space-y-6">
+      <button type="button" onClick={() => go("diseno")} className="ai-glow flex w-full items-center justify-between gap-4 rounded-xl bg-surface p-4 text-left">
+        <span><span className="ai-shimmer block font-display text-base font-semibold">Rediseñá tu página en un minuto</span><span className="text-xs text-muted-foreground">El asistente analiza tu logo y arma colores, estilo y animaciones por vos.</span></span>
+        <span className="flex shrink-0 items-center gap-2 text-xs font-medium"><Sparkles className="size-4" />Probalo</span>
+      </button>
       <section className="chart-section">
         <h2 className="text-sm font-medium">Hoy en tu local</h2>
         <div className="mt-4 grid grid-cols-3 gap-4 text-center">

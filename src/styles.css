@@ -971,3 +971,18 @@ textarea.field-input {
 .mini-page [data-drag] { cursor: grab; }
 .mini-page [data-drag] a { pointer-events: none; }
 .install-mini { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* Asistente de diseño: efectos tipo "IA" */
+@keyframes ai-shimmer { to { background-position: 200% center; } }
+@keyframes ai-caret { 50% { opacity: 0; } }
+@keyframes ai-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ai-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 30px 0 color-mix(in srgb, var(--primary) 28%, transparent); } }
+@keyframes ai-scan { 0% { background-position: 0 0; } 100% { background-position: 200% 0; } }
+.ai-shimmer { background: linear-gradient(90deg, var(--foreground) 0%, var(--primary) 35%, var(--foreground) 70%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ai-shimmer 3.2s linear infinite; }
+.ai-caret { display: inline-block; height: 1em; margin-left: 2px; vertical-align: -2px; border-right: 2px solid currentColor; animation: ai-caret 1s steps(1) infinite; }
+.ai-pop { opacity: 0; animation: ai-pop .55s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--i, 0) * 110ms); }
+.ai-glow { border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); animation: ai-glow 3.4s ease-in-out infinite; }
+.ai-scan { height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--primary), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: ai-scan 1.4s linear infinite; }
+.ai-track { height: 3px; overflow: hidden; border-radius: 3px; background: var(--surface); }
+.ai-track > div { height: 100%; border-radius: 3px; background: var(--primary); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .ai-pop { opacity: 1; } .ai-shimmer { color: inherit; background: none; } }
