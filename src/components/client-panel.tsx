@@ -43,7 +43,7 @@ const toInput = (local: Local): LocalInput => {
 };
 
 /** Solo estos campos viajan al servidor: el diseño nunca los acompaña. */
-const DISENO_KEYS = ["acento", "tema", "estilo_botones", "fondo", "plantilla", "colores", "fuente", "radio", "alineacion", "disposicion", "orden_secciones", "efectos", "textos", "separacion", "texto_boton_resena"] as const;
+const DISENO_KEYS = ["acento", "tema", "estilo_botones", "fondo", "plantilla", "colores", "fuente", "radio", "alineacion", "disposicion", "orden_secciones", "efectos", "textos", "separacion", "texto_boton_resena", "secciones_ocultas", "logo"] as const;
 const buildPatch = (f: LocalInput, diseno = false) => ({
   ...(diseno ? { diseno: f.diseno } : {}),
   nombre: f.nombre,

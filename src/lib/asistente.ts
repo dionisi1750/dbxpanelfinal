@@ -26,7 +26,8 @@ export const MOVIMIENTOS = [
   { id: "equilibrado", nombre: "Equilibrado", desc: "Entrada suave y respuesta al tocar" },
   { id: "dinamico", nombre: "Dinámico", desc: "Con más vida y vibración" },
 ];
-export interface Respuestas { rubro: string; ambiente: string; objetivo: string; movimiento: string; variante: number }
+export interface Funciones { turnos: boolean; galeria: boolean; video: boolean; faq: boolean; compartir: boolean; contacto: boolean; abierto: boolean }
+export interface Respuestas { rubro: string; ambiente: string; objetivo: string; movimiento: string; variante: number; funciones?: Funciones }
 export interface Resultado {
   plantilla: string; visual: ConfigVisual; bienvenida: string; colores: string[];
   explicacion: { titulo: string; detalle: string }[]; pasos: string[]; pendientes: string[];
@@ -54,18 +55,26 @@ const SIN_LOGO: Record<string, RGB> = { elegante: [160, 130, 80], moderno: [37, 
 const ORDEN: Record<string, string[]> = {
   whatsapp: ["whatsapp", "turnos", "ubicacion", "horarios", "redes", "galeria", "faq", "resena", "video", "extras"],
   turnos: ["turnos", "whatsapp", "ubicacion", "horarios", "redes", "galeria", "resena", "faq", "video", "extras"],
-  carta: ["whatsapp", "extras", "galeria", "ubicacion", "horarios", "redes", "resena", "faq", "video", "turnos"],
+  carta: ["video", "whatsapp", "galeria", "ubicacion", "horarios", "redes", "resena", "faq", "turnos", "extras"],
   visitas: ["ubicacion", "horarios", "whatsapp", "turnos", "galeria", "redes", "resena", "faq", "video", "extras"],
   redes: ["redes", "galeria", "video", "whatsapp", "turnos", "ubicacion", "horarios", "resena", "faq", "extras"],
   resenas: ["resena", "whatsapp", "turnos", "redes", "ubicacion", "horarios", "galeria", "faq", "video", "extras"],
 };
-const BIENVENIDA: Record<string, string> = {
-  gastronomia: "¡Bienvenido a {local}! Mirá la carta y venite a disfrutar.", cafe: "¡Hola! Pasá por {local}, hay algo rico esperándote.",
-  belleza: "En {local} te esperamos para que te veas y te sientas increíble.", moda: "Descubrí lo nuevo de {local}.",
-  salud: "Bienvenido a {local}. Cuidamos de vos, reservá tu turno cuando quieras.", tecnologia: "Esto es {local}. Contanos qué necesitás.",
-  fitness: "Bienvenido a {local}. Tu mejor versión empieza hoy.", turismo: "Bienvenido a {local}. Tu próxima experiencia empieza acá.",
-  comercio: "¡Hola! Bienvenido a {local}.", otro: "Bienvenido a {local}. Todo lo que necesitás, a un toque.",
+const BIENVENIDA: Record<string, [string, string]> = {
+  gastronomia: ["¡Bienvenido a {local}! Mirá la carta y venite a disfrutar.", "¡Bienvenido a {local}! Te esperamos para que disfrutes."],
+  cafe: ["¡Hola! Mirá lo que tenemos en {local} y pasá a probarlo.", "¡Hola! Pasá por {local}, hay algo rico esperándote."],
+  belleza: ["En {local} te esperamos. Reservá tu turno y mirá nuestros trabajos.", "En {local} te esperamos para que te veas y te sientas increíble."],
+  moda: ["Descubrí lo nuevo de {local}. Mirá el catálogo y escribinos.", "Descubrí lo nuevo de {local}."],
+  salud: ["Bienvenido a {local}. Reservá tu turno cuando quieras.", "Bienvenido a {local}. Cuidamos de vos."],
+  tecnologia: ["Esto es {local}. Mirá lo que hacemos y contanos qué necesitás.", "Esto es {local}. Contanos qué necesitás."],
+  fitness: ["Bienvenido a {local}. Mirá nuestras actividades y empezá hoy.", "Bienvenido a {local}. Tu mejor versión empieza hoy."],
+  turismo: ["Bienvenido a {local}. Mirá lo que ofrecemos y consultanos.", "Bienvenido a {local}. Tu próxima experiencia empieza acá."],
+  comercio: ["¡Hola! Mirá el catálogo de {local} y escribinos.", "¡Hola! Bienvenido a {local}."],
+  otro: ["Bienvenido a {local}. Mirá lo que ofrecemos y contactanos.", "Bienvenido a {local}. Todo lo que necesitás, a un toque."],
 };
+export const PERFIL_AMBIENTE: Record<string, { fuente: string; botones: string; radio: number; sep: number }> = Object.fromEntries(
+  Object.keys(FUENTE).map((a) => [a, { fuente: FUENTE[a]!, botones: BOTONES[a]!, radio: RADIO[a]!, sep: SEPARACION[a]! }]),
+);
 const nombreDe = (lista: { id: string; nombre: string }[], id: string) => lista.find((x) => x.id === id)?.nombre ?? id;
 const nombrePlantilla = (id: string) => builtinPlantillas.find((p) => p.id === id)?.nombre ?? id;
 
@@ -122,7 +131,8 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
 
   // animaciones acordes al ambiente
   const mov = sobrio && r.movimiento === "dinamico" ? "equilibrado" : r.movimiento;
-  const efectos = { ...base.efectos, entrada: true, microinteracciones: mov !== "sutil", haptica: mov === "dinamico", orbita: mov === "dinamico" && !sobrio && (oscuro || ["glass", "aurora"].includes(id)) };
+  const fn: Funciones = r.funciones ?? { turnos: true, galeria: true, video: true, faq: true, compartir: true, contacto: true, abierto: base.efectos.abierto };
+  const efectos = { ...base.efectos, entrada: true, microinteracciones: mov !== "sutil", haptica: mov === "dinamico", orbita: mov === "dinamico" && !sobrio && (oscuro || ["glass", "aurora"].includes(id)), compartir: fn.compartir, contacto: fn.contacto, abierto: fn.abierto };
   const motivoMov = sobrio && r.movimiento === "dinamico"
     ? "pediste movimiento dinámico, pero en un ambiente sobrio lo bajé a «equilibrado»: las animaciones fuertes le restan elegancia"
     : mov === "sutil" ? "solo una entrada suave de las tarjetas, sin efectos al tocar"
@@ -149,8 +159,29 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
   };
   const textoResena = r.ambiente === "calido" || r.ambiente === "natural" ? "Contanos tu experiencia" : "Dejanos tu reseña en Google";
 
+  // logo adaptado a su forma real
+  let logo = { ...base.logo };
+  let motivoLogo = "Mantuve el formato estándar del logo.";
+  if (conLogo && p.logo) {
+    const { aspecto, transparente } = p.logo;
+    if (aspecto >= 1.7) { logo = { forma: "libre", tam: 104, borde: false }; motivoLogo = "Tu logo es muy horizontal (tipo nombre escrito): lo dejé completo, sin recortar y más grande para que se lea."; }
+    else if (aspecto >= 1.25) { logo = { forma: "libre", tam: 92, borde: false }; motivoLogo = "Tu logo es algo ancho: lo muestro completo, sin recorte ni marco."; }
+    else if (aspecto <= 0.75) { logo = { forma: "libre", tam: 88, borde: false }; motivoLogo = "Tu logo es vertical: lo muestro completo, sin recortarlo."; }
+    else if (transparente) { logo = { forma: "libre", tam: 84, borde: false }; motivoLogo = "Tu logo tiene fondo transparente: lo muestro tal cual, sin marco, para que se integre al diseño."; }
+    else {
+      const redondo = ["calido", "natural", "divertido", "juvenil", "moderno"].includes(r.ambiente);
+      logo = { forma: redondo ? "circulo" : "redondeado", tam: 76, borde: true };
+      motivoLogo = `Tu logo es cuadrado y tiene fondo propio: lo recorté en ${redondo ? "un círculo" : "un recuadro de esquinas suaves"} con un marco fino.`;
+    }
+  }
+  const ocultas: string[] = [];
+  if (!fn.turnos) ocultas.push("turnos");
+  if (!fn.faq) ocultas.push("faq");
+  if (!fn.galeria) ocultas.push("galeria");
+  if (!fn.video && !local.config_visual.carta_url) ocultas.push("video");
+
   const visual: ConfigVisual = {
-    ...base, plantilla: id, tema: oscuro ? "oscuro" : "claro", acento: toHex(acento), fuente, radio, estilo_botones: estilo,
+    ...base, logo, secciones_ocultas: ocultas, plantilla: id, tema: oscuro ? "oscuro" : "claro", acento: toHex(acento), fuente, radio, estilo_botones: estilo,
     alineacion: izq ? "izquierda" : "centrado", disposicion: sobrio ? "lista" : base.disposicion, separacion: sep, fondo, efectos,
     orden_secciones: orden, textos, texto_boton_resena: textoResena, colores: { texto: "", tarjeta: "" },
   };
@@ -160,6 +191,9 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
   const caracter = !conLogo ? "sin logo, partí de un color típico del ambiente que elegiste" : sat < 0.2 ? "tu logo es casi neutro, así que sumé personalidad con la forma y la tipografía" : sat > 0.6 ? "tu logo tiene colores intensos, así que el fondo queda calmo para que el color destaque" : "tu logo tiene colores equilibrados";
   const seg = rank[(r.variante + 1) % 3]!;
 
+  const cv0 = local.config_visual;
+  const visibles = [local.whatsapp.trim() && "WhatsApp", local.instagram.trim() && "Instagram", local.tiktok.trim() && "TikTok", local.facebook.trim() && "Facebook", local.web.trim() && "web",
+    local.telefono.trim() && "teléfono", local.maps_url.trim() && "ubicación", local.horarios.trim() && "horarios", cv0.carta_url && "carta", cv0.galeria_fotos.length > 0 && "fotos", fn.turnos && "turnos", "reseñas de Google"].filter(Boolean) as string[];
   const pendientes: string[] = [];
   if (!local.logo_url) pendientes.push("Subí el logo del local: hoy la página se ve sin identidad.");
   if (r.objetivo === "whatsapp" && !local.whatsapp.trim()) pendientes.push("Cargá el WhatsApp: es el botón principal que elegiste.");
@@ -173,7 +207,7 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
 
   return {
     plantilla: id, visual, colores, pendientes,
-    bienvenida: (BIENVENIDA[r.rubro] ?? BIENVENIDA.otro)!,
+    bienvenida: (BIENVENIDA[r.rubro] ?? BIENVENIDA.otro)![local.config_visual.carta_url || r.objetivo === "turnos" && fn.turnos || r.objetivo === "whatsapp" && local.whatsapp.trim() ? 0 : 1],
     pasos: [
       conLogo ? "Leyendo tu logo…" : "No hay logo: partiendo de un color típico del ambiente…",
       `Encontré ${p.colores.length} color${p.colores.length > 1 ? "es" : ""} dominante${p.colores.length > 1 ? "s" : ""}`,
@@ -184,6 +218,7 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
       `Calibrando animaciones (${mov})…`, "Ordenando las tarjetas según tu objetivo…", "Redactando los textos de los botones…", "Listo.",
     ],
     explicacion: [
+      { titulo: "Logo", detalle: motivoLogo },
       { titulo: "Colores", detalle: `Tomé ${toHex(acento)} de tu logo como color de acento (${caracter}). ${toHex(acento) === toHex(p.acento) ? "Ya tenía buen contraste." : "Lo ajusté levemente para que se lea bien sobre el fondo."}` },
       { titulo: `Estilo «${nombrePlantilla(id)}»`, detalle: `De 12 estilos, es el que mejor combina con ${nombreDe(RUBROS, r.rubro).toLowerCase()} y un ambiente ${nombreDe(AMBIENTES, r.ambiente).toLowerCase()}. La segunda opción era «${nombrePlantilla(seg.id)}»: probá otra variante si querés verla.` },
       { titulo: oscuro ? "Tema oscuro" : "Tema claro", detalle: `Porque ${motivoTema}.` },
@@ -192,6 +227,7 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
       { titulo: "Formas y botones", detalle: `Esquinas de ${radio}px, botones ${estilo} y ${sep}px de aire entre tarjetas para que respire.` },
       { titulo: "Animaciones", detalle: `Nivel ${mov}: ${motivoMov}.` },
       { titulo: "Orden de las tarjetas", detalle: `Puse primero lo que más te importa («${nombreDe(OBJETIVOS, r.objetivo).toLowerCase()}») y dejé abajo lo secundario. Las tarjetas sin datos no se muestran.` },
+      { titulo: "Qué muestra tu página", detalle: visibles.length ? `${visibles.join(", ")}. Lo que no cargaste no aparece, para que no queden botones vacíos.` : "Todavía casi no tiene datos cargados: sumá WhatsApp, redes y horarios para que la página cumpla lo que promete." },
       { titulo: "Textos", detalle: `Botones con verbo y tono ${nombreDe(AMBIENTES, r.ambiente).toLowerCase()} («${textos.whatsapp}»), y un mensaje de bienvenida pensado para el rubro.` },
     ],
   };

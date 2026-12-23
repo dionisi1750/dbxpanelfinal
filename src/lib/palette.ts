@@ -18,6 +18,8 @@ export interface Paleta {
   colores: RGB[];
   acento: RGB;
   secundario: RGB;
+  /** Forma del logo: sirve para adaptarlo bien (horizontal, vertical, con o sin fondo). */
+  logo?: { aspecto: number; transparente: boolean };
 }
 
 async function loadImage(file: File | Blob): Promise<HTMLImageElement> {
@@ -45,6 +47,18 @@ export async function extraerPaleta(file: File | Blob): Promise<Paleta> {
   const scale = Math.min(size / img.width, size / img.height);
   ctx.drawImage(img, (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
   const { data } = ctx.getImageData(0, 0, size, size);
+  const iw = Math.max(1, Math.round(img.width * scale));
+  const ih = Math.max(1, Math.round(img.height * scale));
+  const x0 = Math.floor((size - iw) / 2);
+  const y0 = Math.floor((size - ih) / 2);
+  let total = 0;
+  let transp = 0;
+  for (let y = y0; y < Math.min(size, y0 + ih); y++)
+    for (let x = x0; x < Math.min(size, x0 + iw); x++) {
+      total++;
+      if ((data[(y * size + x) * 4 + 3] ?? 255) < 200) transp++;
+    }
+  const logo = { aspecto: img.width / img.height, transparente: total > 0 && transp / total > 0.12 };
 
   const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
   for (let i = 0; i < data.length; i += 4) {
@@ -78,11 +92,11 @@ export async function extraerPaleta(file: File | Blob): Promise<Paleta> {
   const colores = clusters.slice(0, 4).map((k) => k.c);
   if (!colores.length) {
     // Logo en blanco y negro: usamos un neutro elegante
-    return { colores: [[24, 24, 27]], acento: [24, 24, 27], secundario: [63, 63, 70] };
+    return { colores: [[24, 24, 27]], acento: [24, 24, 27], secundario: [63, 63, 70], logo };
   }
   const acento = colores.find((c) => saturation(c) > 0.3) ?? colores[0] ?? [24, 24, 27];
   const secundario = colores.find((c) => c !== acento) ?? mix(acento, [0, 0, 0], 0.45);
-  return { colores, acento, secundario };
+  return { colores, acento, secundario, logo };
 }
 
 const contraste = (a: RGB, b: RGB) => {
