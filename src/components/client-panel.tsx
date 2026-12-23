@@ -138,7 +138,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [tocoDiseno, setTocoDiseno] = useState(false);
-  const [antes, setAntes] = useState<LocalInput | null>(null);
+  const [previo, setPrevio] = useState<LocalInput | null>(null);
   const dirty = useMemo(() => JSON.stringify(buildPatch(form, tocoDiseno)) !== saved, [form, saved, tocoDiseno]);
   const editable = tab === "datos" || tab === "contenido" || tab === "ambientaciones" || tab === "diseno";
   const v = form.config_visual;
@@ -158,7 +158,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
       setForm((p) => ({ ...p, whatsapp: next.whatsapp }));
       setSaved(JSON.stringify(buildPatch({ ...form, whatsapp: next.whatsapp }, false)));
       setTocoDiseno(false);
-      setAntes(null);
+      setPrevio(null);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["client-local"] }),
         client.invalidateQueries({ queryKey: ["public-local"] }),
@@ -262,11 +262,11 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           )}
           {tab === "diseno" && (
             <div className="space-y-5">
-              <Asistente cliente form={form} onChange={(f) => { setAntes((a) => a ?? form); setForm(f); setTocoDiseno(true); }} />
-              {antes && (
+              <Asistente cliente form={form} onChange={(f) => { setPrevio((a) => a ?? form); setForm(f); setTocoDiseno(true); }} />
+              {previo && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-surface p-4 text-xs">
                   <span>Probaste un diseño nuevo. Todavía <strong>no está publicado</strong>: tocá «Guardar cambios» cuando te guste.</span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => { setForm(antes); setAntes(null); setTocoDiseno(false); }}>Volver al diseño anterior</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setForm(previo); setPrevio(null); setTocoDiseno(false); }}>Volver al diseño anterior</Button>
                 </div>
               )}
             </div>
