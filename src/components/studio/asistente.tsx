@@ -10,6 +10,7 @@ import { applyVisualDesign } from "@/lib/mini-utils";
 import { extraerPaleta, type Paleta } from "@/lib/palette";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import { aplicarAjustes, interpretar, type Ajuste } from "@/lib/ajustes";
+import { consultarIA } from "@/lib/ia";
 import { AMBIENTES, MOVIMIENTOS, OBJETIVOS, RUBROS, generarDiseno, paletaSinLogo, type Funciones, type Respuestas, type Resultado } from "@/lib/asistente";
 import type { ConfigVisual, LocalInput } from "@/lib/types";
 
@@ -78,36 +79,52 @@ async function cargarLogo(src: string): Promise<Blob> {
 const SUGERENCIAS = ["Fondo más oscuro", "Botones redondos", "Más espacio entre tarjetas", "Más elegante", "Sin animaciones", "Logo más grande"];
 
 /** Chat para pedir cambios con tus palabras, con vista previa en vivo. */
-function Chat({ base, componerVista, onAplicar, textoAplicar, cliente, onVariante, children }: {
-  base: ConfigVisual; componerVista: (v: ConfigVisual) => LocalInput; onAplicar: (v: ConfigVisual) => void; textoAplicar: string; cliente: boolean; onVariante?: () => void; children?: ReactNode;
+function Chat({ base, componerVista, onAplicar, textoAplicar, cliente, onVariante, saludo, children }: {
+  saludo?: string; base: ConfigVisual; componerVista: (v: ConfigVisual) => LocalInput; onAplicar: (v: ConfigVisual) => void; textoAplicar: string; cliente: boolean; onVariante?: () => void; children?: ReactNode;
 }) {
   const [ajustes, setAjustes] = useState<Ajuste[]>([]);
-  const [hist, setHist] = useState<{ yo: string; bot: string[] }[]>([]);
+  const [hist, setHist] = useState<{ yo: string; bot: string[]; ia?: boolean }[]>([]);
   const [texto, setTexto] = useState("");
+  const [pensando, setPensando] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const { visual } = useMemo(() => aplicarAjustes(base, ajustes), [base, ajustes]);
   useEffect(() => { fin.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [hist]);
 
-  const enviar = (t: string) => {
+  const enviar = async (t: string) => {
     const msg = t.trim();
-    if (!msg) return;
+    if (!msg || pensando) return;
+    setTexto("");
     const i = interpretar(msg);
     const bot: string[] = [];
     if (i.ajustes.some((a) => a.t === "variante")) {
-      if (onVariante) { setHist((h) => [...h, { yo: msg, bot: ["Dale, te busco otra propuesta completa."] }]); setTexto(""); onVariante(); return; }
+      if (onVariante) { setHist((h) => [...h, { yo: msg, bot: ["Dale, te busco otra propuesta completa."] }]); onVariante(); return; }
       bot.push("Para ver una propuesta completamente distinta usá «Crear mi diseño». Acá puedo ajustar colores, letras, botones, orden y animaciones.");
     }
-    const reales = i.ajustes.filter((a) => a.t !== "variante");
+    let reales = i.ajustes.filter((a) => a.t !== "variante");
+    let entendi = i.entendi.filter((e) => !e.startsWith("Te busco"));
+    let noEntendi = i.noEntendi;
+    let aclaracion = i.aclaracion;
+    let conIA = false;
+    // Si las reglas no entendieron todo, consulta a la IA. Si la IA falla, queda lo que entendieron las reglas.
+    if (!(reales.length > 0 && noEntendi.length === 0 && !aclaracion) && !reales.some((a) => a.t === "reset")) {
+      setPensando(true);
+      const ia = await consultarIA(msg, visual);
+      setPensando(false);
+      if (ia && (ia.ajustes.length > 0 || ia.pregunta)) {
+        conIA = true;
+        if (ia.ajustes.length > 0) { reales = ia.ajustes; entendi = ia.entendi.length ? ia.entendi : entendi; noEntendi = []; aclaracion = undefined; }
+        else { noEntendi = []; aclaracion = ia.pregunta; }
+      }
+    }
     const nuevos = reales.some((a) => a.t === "reset") ? [] : [...ajustes, ...reales];
     setAjustes(nuevos);
     const { notas: nn } = aplicarAjustes(base, nuevos);
-    if (i.entendi.length) bot.push(`Entendí y apliqué: ${i.entendi.filter((e) => !e.startsWith("Te busco")).join(" ")}`);
-    if (i.noEntendi.length) bot.push(`No pude aplicar: ${i.noEntendi.map((x) => (x.length > 60 ? `«${x}»` : x.startsWith("Todavía") ? x : `«${x}»`)).join(" · ")}`);
-    if (i.aclaracion) bot.push(i.aclaracion);
+    if (entendi.length) bot.push(`Entendí y apliqué: ${entendi.join(" ")}`);
+    if (noEntendi.length) bot.push(`No pude aplicar: ${noEntendi.map((x) => (x.startsWith("Todavía") ? x : `«${x}»`)).join(" · ")}`);
+    if (aclaracion) bot.push(aclaracion);
     if (nn.length) bot.push(nn.join(" "));
     if (bot.length === 0) bot.push("Listo.");
-    setHist((h) => [...h, { yo: msg, bot }]);
-    setTexto("");
+    setHist((h) => [...h, { yo: msg, bot, ia: conIA }]);
   };
 
   return (
@@ -115,26 +132,29 @@ function Chat({ base, componerVista, onAplicar, textoAplicar, cliente, onVariant
       <div className="min-w-0 space-y-4">
         {children}
         <div className="rounded-md border p-3">
-          <p className="mb-2 flex items-center gap-2 text-xs font-medium"><MessageSquare className="size-3.5" />¿Querés cambiar algo? Escribime con tus palabras</p>
+          <p className="mb-2 flex items-center gap-2 text-xs font-medium"><Sparkles className="size-3.5" />Tu asistente · escribime con tus palabras</p>
+          {saludo && <div className="mb-3 max-w-[95%] rounded-md bg-surface px-2.5 py-1.5 text-xs">{cliente ? <Tipeo texto={saludo} ms={12} /> : saludo}</div>}
           <p className="mb-3 text-[11px] text-muted-foreground">No hace falta que sea perfecto, pero cuanto más preciso mejor. Por ejemplo: «el fondo más oscuro, los botones redondos y la carta arriba de todo».</p>
-          {hist.length > 0 && (
+          {(hist.length > 0 || pensando) && (
             <div className="mb-3 max-h-44 overflow-auto"><ul className="space-y-2 text-xs" aria-live="polite">
               {hist.map((h, i) => (
                 <li key={i} className="space-y-1">
                   <p className="ml-auto w-fit max-w-[90%] rounded-md bg-primary px-2.5 py-1.5 text-primary-foreground">{h.yo}</p>
                   <div className="max-w-[95%] space-y-1 rounded-md bg-surface px-2.5 py-1.5">
                     {h.bot.map((b) => <p key={b}>{cliente && i === hist.length - 1 ? <Tipeo texto={b} ms={10} /> : b}</p>)}
+                    {h.ia && <p className="text-[10px] text-muted-foreground">✨ Respuesta con IA</p>}
                   </div>
                 </li>
               ))}
+              {pensando && <li className="rounded-md bg-surface px-2.5 py-1.5 text-muted-foreground">Pensando<span className="ai-caret" aria-hidden="true" /></li>}
             </ul><div ref={fin} /></div>
           )}
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {SUGERENCIAS.map((s) => <button key={s} type="button" onClick={() => enviar(s)} className="rounded-full border px-2.5 py-1 text-[10px] transition hover:bg-surface">{s}</button>)}
+            {SUGERENCIAS.map((s) => <button key={s} type="button" onClick={() => void enviar(s)} disabled={pensando} className="rounded-full border px-2.5 py-1 text-[10px] transition hover:bg-surface">{s}</button>)}
           </div>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void enviar(texto); }}>
             <input className="field-input flex-1" value={texto} maxLength={300} onChange={(e) => setTexto(e.target.value)} placeholder="Ej: poneme el color verde y más espacio entre tarjetas" aria-label="Pedí un cambio" />
-            <Button type="submit" size="icon" aria-label="Enviar" disabled={!texto.trim()}><Send /></Button>
+            <Button type="submit" size="icon" aria-label="Enviar" disabled={!texto.trim() || pensando}><Send /></Button>
           </form>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -254,26 +274,26 @@ export function Asistente({ form, onChange, cliente = false }: { form: LocalInpu
     <>
       {cliente ? (
         <section className="ai-glow rounded-xl bg-surface p-6">
-          <p className="eyebrow mb-2 flex items-center gap-2"><Sparkles className="size-3.5" />Nuevo · Asistente de diseño</p>
-          <h2 className="ai-shimmer font-display text-2xl font-semibold leading-tight">Tu página, rediseñada en un minuto</h2>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">Contame cómo es tu local y qué querés mostrar, analizo tu logo y armo la página completa: colores, estilo, botones, animaciones y orden. Si algo no te gusta, me lo escribís y lo cambio.</p>
+          <p className="eyebrow mb-2 flex items-center gap-2"><Sparkles className="size-3.5" />Nuevo · Asistente con IA</p>
+          <h2 className="ai-shimmer font-display text-2xl font-semibold leading-tight">Tu asistente de diseño con IA</h2>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground">Charlá con tu asistente: te hago unas preguntas, analizo tu logo y armo tu página completa. Después me pedís los cambios escribiendo, como en un chat.</p>
           <ul className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
             {["Saca los colores de tu logo y lo adapta bien", "Completa tu página con tus redes, carta y horarios", "Ordena las tarjetas según lo que querés lograr", "Hacés cambios escribiendo, como en un chat"].map((t, i) => (
               <li key={t} className="ai-pop flex items-center gap-2" style={estilo(i)}><Check className="size-3.5 text-success" />{t}</li>
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button type="button" size="lg" onClick={abrir}><Sparkles />Crear mi diseño</Button>
+            <Button type="button" size="lg" onClick={abrir}><Sparkles />Hablar con el asistente</Button>
             <Button type="button" size="lg" variant="outline" onClick={() => setCambioAbierto(true)}><MessageSquare />Pedir un cambio</Button>
             <span className="text-[11px] text-muted-foreground">Sin costo · Podés deshacerlo antes de guardar</span>
           </div>
         </section>
       ) : (
         <section className="form-section">
-          <h2>Asistente de diseño</h2>
-          <p className="section-caption">Respondé unas preguntas, cargá los datos del local, analizo el logo y armo la página completa. Después podés pedirle cambios escribiendo.</p>
+          <h2>Asistente de diseño con IA</h2>
+          <p className="section-caption">Charlá con el asistente: responde unas preguntas, analiza el logo y arma la página completa. Después le pedís cambios escribiendo, como en un chat.</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={abrir}><Sparkles />Crear mi diseño</Button>
+            <Button type="button" onClick={abrir}><Sparkles />Hablar con el asistente</Button>
             <Button type="button" variant="outline" onClick={() => setCambioAbierto(true)}><MessageSquare />Pedir un cambio</Button>
           </div>
         </section>
@@ -287,7 +307,7 @@ export function Asistente({ form, onChange, cliente = false }: { form: LocalInpu
             <DialogDescription>Escribime qué querés cambiar de tu página actual y lo aplico.</DialogDescription>
           </DialogHeader>
           {cambioAbierto && (
-            <Chat base={form.config_visual} componerVista={(v) => ({ ...form, config_visual: v })} textoAplicar="Aplicar cambios" cliente={cliente}
+            <Chat saludo="Hola, soy tu asistente. Contame qué querés cambiar de tu página y lo hago." base={form.config_visual} componerVista={(v) => ({ ...form, config_visual: v })} textoAplicar="Aplicar cambios" cliente={cliente}
               onAplicar={(v) => { onChange({ ...form, config_visual: v }); setCambioAbierto(false); toast.success(cliente ? "Cambios aplicados a la vista previa. Tocá «Guardar cambios» para publicarlos." : "Cambios aplicados."); }} />
           )}
         </DialogContent>
@@ -378,7 +398,7 @@ export function Asistente({ form, onChange, cliente = false }: { form: LocalInpu
 
           {fase === "listo" && res && (
             <Chat key={variante} base={res.visual} componerVista={(v) => componer(formDatos, res, v, cliente ? null : logoNuevo)} onAplicar={aplicarWizard}
-              textoAplicar={cliente ? "Aplicar a mi página" : "Aplicar diseño"} cliente={cliente} onVariante={() => void otraVariante()}>
+              textoAplicar={cliente ? "Aplicar a mi página" : "Aplicar diseño"} cliente={cliente} onVariante={() => void otraVariante()} saludo={`¡Listo! Armé una propuesta para ${form.nombre}. Mirala en la vista previa. Si querés cambiar algo, escribime con tus palabras.`}>
               <div className="flex flex-wrap items-center gap-2">
                 {res.colores.map((c, i) => <span key={c} className="ai-pop size-7 rounded-full border" style={{ background: c, ...estilo(i) }} title={c} />)}
                 <span className="ml-2 text-xs text-muted-foreground">Estilo: <strong className="text-foreground">{res.plantilla}</strong></span>

@@ -17,7 +17,7 @@ import { useHistory } from '@/hooks/use-history';
 import { applyVisualDesign } from '@/lib/mini-utils';
 import * as api from '@/lib/api';
 import type { Local, LocalInput } from '@/lib/types';
-export function LocalEditor({id}:{id?:string}){const query=useQuery({queryKey:['local',id],queryFn:()=>id?api.getLocal(id):Promise.resolve(null)});if(query.isPending)return <Loading/>;if(query.isError)return <ErrorState message={query.error.message} retry={()=>void query.refetch()}/>;return <Editor key={id||'new'} original={query.data}/>;}
+export function LocalEditor({id}:{id?:string}){const query=useQuery({queryKey:['local',id],queryFn:()=>id?api.getLocal(id):Promise.resolve(null)});if(query.isPending)return <Loading/>;if(query.isError&&query.data===undefined)return <ErrorState message={query.error.message} retry={()=>void query.refetch()}/>;return <Editor key={id||'new'} original={query.data}/>;}
 function Editor({original}:{original:Local|null}){
  const history=useHistory<LocalInput>(original||api.emptyLocal());const form=history.value;const setForm=history.set;
  const [turnosCfg,setTurnosCfg]=useState<TurnosConfig>(()=>defaultTurnosConfig('peluqueria','off'));const savedTurnos=useQuery({queryKey:['turnos-config-edit',original?.id],queryFn:()=>api.getTurnosConfig(original!.id),enabled:Boolean(original)});const previewTurnos=original?(savedTurnos.data??null):turnosCfg;

@@ -118,12 +118,12 @@ export function ClientPanel({ acceso, user }: { acceso: MiAcceso; user: Usuario 
         </div>
       </header>
       <main className="client-main">
-        {query.isPending ? (
-          <Loading />
+        {query.data ? (
+          <Editor key={query.data.id} local={query.data} acceso={acceso} />
         ) : query.isError ? (
           <ErrorState message={query.error.message} retry={() => void query.refetch()} />
         ) : (
-          <Editor key={query.data.id} local={query.data} acceso={acceso} />
+          <Loading />
         )}
       </main>
     </div>
@@ -193,7 +193,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
 
   const tabs: { id: Tab; label: string; icon: typeof BarChart3; hidden?: boolean }[] = [
     { id: "resumen", label: "Inicio", icon: BarChart3 },
-    { id: "diseno", label: "Diseño", icon: Wand2 },
+    { id: "diseno", label: "Asistente IA", icon: Wand2 },
     { id: "datos", label: "Mis datos", icon: FileText },
     { id: "contenido", label: "Contenido", icon: ImageIcon },
     { id: "ambientaciones", label: "Ambientaciones", icon: Sparkles },
@@ -619,7 +619,7 @@ const GUIA: { titulo: string; texto: string }[] = [
   { titulo: "¿Cómo activo una ambientación de temporada?", texto: "Entrá a «Ambientaciones», elegí la fecha (Navidad, Pascuas, etc.) y dejala activa. Con las fechas cargadas se prende y se apaga sola." },
   { titulo: "¿Cómo veo cuánta gente entró?", texto: "En «Resumen» ves las visitas totales y de los últimos 30 días, y los escaneos de cada uno de tus códigos QR." },
   { titulo: "¿Cómo sumo a alguien de mi equipo?", texto: "En «Mi equipo» escribí su email y tocá «Invitar». Le llega un mail para elegir su contraseña. Solo el titular puede sumar o quitar personas." },
-  { titulo: "¿Cómo cambio el diseño de mi página?", texto: "Entrá a «Diseño» y tocá «Crear mi diseño»: el asistente analiza tu logo y arma colores, estilo, animaciones y orden. Podés probar otras variantes y volver al diseño anterior antes de guardar. El logo lo cambiamos nosotros: escribinos por WhatsApp." },
+  { titulo: "¿Cómo cambio el diseño de mi página?", texto: "Entrá a «Asistente IA» y tocá «Hablar con el asistente»: analiza tu logo y arma colores, estilo, animaciones y orden. Después le pedís cambios escribiendo. Podés probar otras variantes y volver al diseño anterior antes de guardar. El logo lo cambiamos nosotros: escribinos por WhatsApp." },
   { titulo: "Reseñas de Google", texto: "El botón de reseña le aparece a todas las personas por igual. Google no permite pedir solo reseñas buenas ni ofrecer premios o descuentos a cambio." },
 ];
 

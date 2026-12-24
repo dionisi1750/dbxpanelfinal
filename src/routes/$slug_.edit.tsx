@@ -51,9 +51,9 @@ function EditPage() {
   };
 
   if (estado.isPending || session.isPending || (session.data && acceso.isPending)) return <Frame><Loading /></Frame>;
-  if (estado.isError) return <Frame><ErrorState message={estado.error.message} retry={() => void estado.refetch()} /></Frame>;
-  if (session.isError) return <Frame><ErrorState message={session.error.message} retry={() => void session.refetch()} /></Frame>;
-  if (acceso.isError) return <Frame><ErrorState message={acceso.error.message} retry={() => void acceso.refetch()} /></Frame>;
+  if (estado.isError && !estado.data) return <Frame><ErrorState message={estado.error.message} retry={() => void estado.refetch()} /></Frame>;
+  if (session.isError && !session.data) return <Frame><ErrorState message={session.error.message} retry={() => void session.refetch()} /></Frame>;
+  if (acceso.isError && !acceso.data) return <Frame><ErrorState message={acceso.error.message} retry={() => void acceso.refetch()} /></Frame>;
   if (!estado.data.existe)
     return (
       <Frame>

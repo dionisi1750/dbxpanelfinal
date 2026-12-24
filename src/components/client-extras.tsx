@@ -53,7 +53,7 @@ export function Inicio({ local, form, go }: { local: Local; form: LocalInput; go
   return (
     <div className="space-y-6">
       <button type="button" onClick={() => go("diseno")} className="ai-glow flex w-full items-center justify-between gap-4 rounded-xl bg-surface p-4 text-left">
-        <span><span className="ai-shimmer block font-display text-base font-semibold">Rediseñá tu página en un minuto</span><span className="text-xs text-muted-foreground">El asistente analiza tu logo y arma colores, estilo y animaciones por vos.</span></span>
+        <span><span className="ai-shimmer block font-display text-base font-semibold">Tu asistente de diseño con IA</span><span className="text-xs text-muted-foreground">Contale cómo es tu local: analiza tu logo y arma tu página. Los cambios se los pedís escribiendo.</span></span>
         <span className="flex shrink-0 items-center gap-2 text-xs font-medium"><Sparkles className="size-4" />Probalo</span>
       </button>
       <section className="chart-section">
