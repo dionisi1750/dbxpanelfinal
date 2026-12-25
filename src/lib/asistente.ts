@@ -29,7 +29,7 @@ export const MOVIMIENTOS = [
 export interface Funciones { turnos: boolean; galeria: boolean; video: boolean; faq: boolean; compartir: boolean; contacto: boolean; abierto: boolean }
 export interface Respuestas { rubro: string; ambiente: string; objetivo: string; movimiento: string; variante: number; funciones?: Funciones }
 export interface Resultado {
-  plantilla: string; visual: ConfigVisual; bienvenida: string; colores: string[];
+  plantilla: string; nombreEstilo: string; conLogo: boolean; visual: ConfigVisual; bienvenida: string; colores: string[];
   explicacion: { titulo: string; detalle: string }[]; pasos: string[]; pendientes: string[];
 }
 
@@ -60,17 +60,18 @@ const ORDEN: Record<string, string[]> = {
   redes: ["redes", "galeria", "video", "whatsapp", "turnos", "ubicacion", "horarios", "resena", "faq", "extras"],
   resenas: ["resena", "whatsapp", "turnos", "redes", "ubicacion", "horarios", "galeria", "faq", "video", "extras"],
 };
-const BIENVENIDA: Record<string, [string, string]> = {
-  gastronomia: ["¡Bienvenido a {local}! Mirá la carta y venite a disfrutar.", "¡Bienvenido a {local}! Te esperamos para que disfrutes."],
-  cafe: ["¡Hola! Mirá lo que tenemos en {local} y pasá a probarlo.", "¡Hola! Pasá por {local}, hay algo rico esperándote."],
-  belleza: ["En {local} te esperamos. Reservá tu turno y mirá nuestros trabajos.", "En {local} te esperamos para que te veas y te sientas increíble."],
-  moda: ["Descubrí lo nuevo de {local}. Mirá el catálogo y escribinos.", "Descubrí lo nuevo de {local}."],
-  salud: ["Bienvenido a {local}. Reservá tu turno cuando quieras.", "Bienvenido a {local}. Cuidamos de vos."],
-  tecnologia: ["Esto es {local}. Mirá lo que hacemos y contanos qué necesitás.", "Esto es {local}. Contanos qué necesitás."],
-  fitness: ["Bienvenido a {local}. Mirá nuestras actividades y empezá hoy.", "Bienvenido a {local}. Tu mejor versión empieza hoy."],
-  turismo: ["Bienvenido a {local}. Mirá lo que ofrecemos y consultanos.", "Bienvenido a {local}. Tu próxima experiencia empieza acá."],
-  comercio: ["¡Hola! Mirá el catálogo de {local} y escribinos.", "¡Hola! Bienvenido a {local}."],
-  otro: ["Bienvenido a {local}. Mirá lo que ofrecemos y contactanos.", "Bienvenido a {local}. Todo lo que necesitás, a un toque."],
+/** [con carta, con turnos, sin nada de eso]: nunca se menciona algo que la página no tiene. */
+const BIENVENIDA: Record<string, [string, string, string]> = {
+  gastronomia: ["¡Bienvenido a {local}! Mirá la carta y venite a disfrutar.", "¡Bienvenido a {local}! Reservá y venite a disfrutar.", "¡Bienvenido a {local}! Te esperamos para que disfrutes."],
+  cafe: ["¡Hola! Mirá la carta de {local} y pasá a probar algo rico.", "¡Hola! Reservá tu lugar en {local}.", "¡Hola! Pasá por {local}, hay algo rico esperándote."],
+  belleza: ["Mirá el catálogo de {local} y vení a verte increíble.", "En {local} te esperamos. Reservá tu turno cuando quieras.", "En {local} te esperamos para que te veas y te sientas increíble."],
+  moda: ["Descubrí lo nuevo de {local}. Mirá el catálogo.", "Descubrí lo nuevo de {local}. Reservá tu visita.", "Descubrí lo nuevo de {local}."],
+  salud: ["Bienvenido a {local}. Conocé nuestros servicios.", "Bienvenido a {local}. Reservá tu turno cuando quieras.", "Bienvenido a {local}. Cuidamos de vos."],
+  tecnologia: ["Esto es {local}. Mirá el catálogo de lo que hacemos.", "Esto es {local}. Reservá un turno y contanos qué necesitás.", "Esto es {local}. Contanos qué necesitás."],
+  fitness: ["Bienvenido a {local}. Mirá nuestras actividades y empezá hoy.", "Bienvenido a {local}. Reservá tu turno y empezá hoy.", "Bienvenido a {local}. Tu mejor versión empieza hoy."],
+  turismo: ["Bienvenido a {local}. Mirá lo que ofrecemos.", "Bienvenido a {local}. Reservá tu lugar.", "Bienvenido a {local}. Tu próxima experiencia empieza acá."],
+  comercio: ["¡Hola! Mirá el catálogo de {local}.", "¡Hola! Reservá tu turno en {local}.", "¡Hola! Bienvenido a {local}."],
+  otro: ["Bienvenido a {local}. Mirá lo que ofrecemos.", "Bienvenido a {local}. Reservá tu turno cuando quieras.", "Bienvenido a {local}. Todo lo que necesitás, a un toque."],
 };
 export const PERFIL_AMBIENTE: Record<string, { fuente: string; botones: string; radio: number; sep: number }> = Object.fromEntries(
   Object.keys(FUENTE).map((a) => [a, { fuente: FUENTE[a]!, botones: BOTONES[a]!, radio: RADIO[a]!, sep: SEPARACION[a]! }]),
@@ -105,8 +106,8 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
   // tema claro/oscuro
   let oscuro = DARK.includes(id);
   let motivoTema = `el estilo «${nombrePlantilla(id)}» se luce mejor ${oscuro ? "sobre fondo oscuro" : "sobre fondo claro"}`;
-  if (lum > 0.8) { oscuro = true; motivoTema = "tu color principal es muy claro y casi no se leería sobre blanco"; }
-  else if (lum < 0.15 && !["neon", "aurora", "tech"].includes(id)) { oscuro = false; motivoTema = "tu color principal es muy oscuro y se pierde sobre fondo negro"; }
+  if (lum > 0.8) { oscuro = true; motivoTema = "el color principal es muy claro y casi no se leería sobre blanco"; }
+  else if (lum < 0.15 && !["neon", "aurora", "tech"].includes(id)) { oscuro = false; motivoTema = "el color principal es muy oscuro y se pierde sobre fondo negro"; }
 
   // fondo y acento
   const fondoClaro = mix(p.acento, [255, 255, 255], 0.93);
@@ -120,13 +121,13 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
   if (vivo || r.ambiente === "calido") {
     const seg = oscuro ? mix(p.secundario, [0, 0, 0], 0.88) : mix(p.secundario, [255, 255, 255], 0.88);
     fondo = { ...fondo, tipo: "degradado", valor: toHex(fondoRGB), colores: [toHex(fondoRGB), toHex(seg)], angulo: vivo ? 150 : 170 };
-    motivoFondo = "degradado entre los dos colores de tu logo, con intensidad baja para que el contenido mande";
+    motivoFondo = conLogo && p.colores.length > 1 ? "degradado entre los dos colores de tu logo, con intensidad baja para que el contenido mande" : `degradado suave ${conLogo ? "a partir del color de tu logo" : "a partir del color del ambiente"}, para que el contenido mande`;
   } else if (sobrio && oscuro) {
     fondo = { ...fondo, tipo: "degradado", valor: toHex(fondoRGB), colores: [toHex(fondoRGB), toHex(mix(fondoRGB, [0, 0, 0], 0.6))], angulo: 180 };
-    motivoFondo = "degradado muy sutil del color del logo hacia negro, para dar profundidad sin distraer";
+    motivoFondo = `degradado muy sutil ${conLogo ? "del color del logo" : "del color principal"} hacia negro, para dar profundidad sin distraer`;
   } else {
     fondo = { ...fondo, tipo: "color", valor: toHex(fondoRGB) };
-    motivoFondo = "color liso teñido con el tono de tu logo: limpio y coherente";
+    motivoFondo = `color liso teñido con el tono ${conLogo ? "de tu logo" : "principal"}: limpio y coherente`;
   }
 
   // animaciones acordes al ambiente
@@ -206,11 +207,11 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
   if (!local.config_visual.promo.activo) pendientes.push("Publicá una novedad o promo para dar un motivo de volver.");
 
   return {
-    plantilla: id, visual, colores, pendientes,
-    bienvenida: (BIENVENIDA[r.rubro] ?? BIENVENIDA.otro)![local.config_visual.carta_url || r.objetivo === "turnos" && fn.turnos || r.objetivo === "whatsapp" && local.whatsapp.trim() ? 0 : 1],
+    plantilla: id, nombreEstilo: nombrePlantilla(id), conLogo, visual, colores, pendientes,
+    bienvenida: (BIENVENIDA[r.rubro] ?? BIENVENIDA.otro)![local.config_visual.carta_url ? 0 : r.objetivo === "turnos" && fn.turnos ? 1 : 2],
     pasos: [
       conLogo ? "Leyendo tu logo…" : "No hay logo: partiendo de un color típico del ambiente…",
-      `Encontré ${p.colores.length} color${p.colores.length > 1 ? "es" : ""} dominante${p.colores.length > 1 ? "s" : ""}`,
+      conLogo ? `Encontré ${p.colores.length} color${p.colores.length > 1 ? "es" : ""} dominante${p.colores.length > 1 ? "s" : ""}` : "Armando una paleta para ese ambiente…",
       `Color principal: ${toHex(p.acento)}`,
       `Evaluando 12 estilos para ${nombreDe(RUBROS, r.rubro).toLowerCase()} con ambiente ${nombreDe(AMBIENTES, r.ambiente).toLowerCase()}…`,
       `Mejor coincidencia: «${nombrePlantilla(id)}» (${elegido.puntos} puntos)`,
@@ -218,8 +219,8 @@ export function generarDiseno(p: Paleta, r: Respuestas, local: LocalInput, conLo
       `Calibrando animaciones (${mov})…`, "Ordenando las tarjetas según tu objetivo…", "Redactando los textos de los botones…", "Listo.",
     ],
     explicacion: [
-      { titulo: "Logo", detalle: motivoLogo },
-      { titulo: "Colores", detalle: `Tomé ${toHex(acento)} de tu logo como color de acento (${caracter}). ${toHex(acento) === toHex(p.acento) ? "Ya tenía buen contraste." : "Lo ajusté levemente para que se lea bien sobre el fondo."}` },
+      { titulo: "Logo", detalle: conLogo ? motivoLogo : "No usé logo para este diseño." },
+      { titulo: "Colores", detalle: conLogo ? `Tomé ${toHex(acento)} de tu logo como color de acento (${caracter}). ${toHex(acento) === toHex(p.acento) ? "Ya tenía buen contraste." : "Lo ajusté levemente para que se lea bien sobre el fondo."}` : `Elegí ${toHex(acento)} como color de acento: es un tono típico de un ambiente ${nombreDe(AMBIENTES, r.ambiente).toLowerCase()}. Con un logo cargado uso sus colores.` },
       { titulo: `Estilo «${nombrePlantilla(id)}»`, detalle: `De 12 estilos, es el que mejor combina con ${nombreDe(RUBROS, r.rubro).toLowerCase()} y un ambiente ${nombreDe(AMBIENTES, r.ambiente).toLowerCase()}. La segunda opción era «${nombrePlantilla(seg.id)}»: probá otra variante si querés verla.` },
       { titulo: oscuro ? "Tema oscuro" : "Tema claro", detalle: `Porque ${motivoTema}.` },
       { titulo: "Fondo", detalle: `Usé un ${motivoFondo}.` },

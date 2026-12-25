@@ -1,5 +1,5 @@
 // Entiende pedidos escritos "a lo humano" (con errores, sin tildes, a medias) y los convierte en cambios de diseño.
-import { legible, luminance, mix, toHex, type RGB } from "./palette";
+import { legible, mix, toHex, type RGB } from "./palette";
 import { PERFIL_AMBIENTE } from "./asistente";
 import type { ConfigVisual } from "./types";
 
@@ -10,6 +10,7 @@ export type Ajuste =
   | { t: "alineacion"; v: "centrado" | "izquierda" } | { t: "disposicion"; v: "lista" | "grilla" }
   | { t: "primero" | "ultimo" | "ocultar" | "mostrar"; v: string } | { t: "ambiente"; v: string }
   | { t: "logoForma"; v: "circulo" | "redondeado" | "libre" } | { t: "logoDelta"; v: number } | { t: "compartir"; v: boolean }
+  | { t: "letraDelta"; n: number } | { t: "campo"; k: string; v: string }
   | { t: "variante" } | { t: "reset" };
 
 export interface Interpretacion { ajustes: Ajuste[]; entendi: string[]; noEntendi: string[]; aclaracion?: string }
@@ -60,18 +61,27 @@ export function interpretar(textoOriginal: string): Interpretacion {
   const todo = norm(textoOriginal);
   if (!todo) return { ...out, aclaracion: "Escribime qué te gustaría cambiar y lo hago." };
   if (/\b(deshac|volve|como estaba|reinici|resetea|empeza de nuevo)/.test(todo)) return { ...out, ajustes: [{ t: "reset" }], entendi: ["Volví al diseño original que te propuse."] };
+  // Pedidos de texto ("que el local se llame X"): las palabras de adentro NO son colores ni estilos.
+  const sinTildes = textoOriginal.replace(/[«»"“”]/g, "").trim();
+  const nombre = /\bse llame\b.*\bdiga\s+(.+)$/i.exec(sinTildes)?.[1] ?? /\bse llame\s+(.+)$/i.exec(sinTildes)?.[1]
+    ?? /\bnombre\b(?:\s+del?\s+(?:local|negocio))?\s+(?:a|por|sea|ponele|pon[eé])\s+(.+)$/i.exec(sinTildes)?.[1];
+  if (nombre && !/\bbot[oó]n/i.test(sinTildes)) {
+    const v = nombre.replace(/[.!]+$/, "").trim();
+    return { ...out, ajustes: [{ t: "campo", k: "nombre", v }], entendi: [`Cambiar el nombre del local a «${v}».`] };
+  }
+  if (/\b(que diga|que ponga|se llame|en vez de|el texto|cambia(r)? el nombre)\b/.test(todo))
+    return { ...out, noEntendi: [todo], aclaracion: "Para cambiar un texto exacto necesito la IA, que ahora no está disponible. Probá en un rato o cambialo a mano." };
   const clausulas = todo.split(/[.;\n,]| y | pero | ademas | tambien | e /).map((c) => c.trim()).filter(Boolean);
   const add = (a: Ajuste, frase: string) => { out.ajustes.push(a); if (!out.entendi.includes(frase)) out.entendi.push(frase); };
 
   let ultimo = "";
   for (const c of clausulas) {
-    let aviso = false;
     const tok = c.split(" ");
     const tiene = (...raices: string[]) => raices.some((r) => (r.includes(" ") ? c.includes(r) : tok.some((t) => parecida(t, r))));
     const antes = out.ajustes.length;
     const mas = tiene("mas", "muy", "bastante", "super"), menos = tiene("menos", "poco", "pocas");
     const num = /(\d{1,3})\s*(px|pixeles)?/.exec(c)?.[1];
-    const color = COLORES.find(([r]) => tok.some((t) => parecida(t, r)));
+    const color = COLORES.find(([r]) => tok.some((t) => parecida(t, r)) && ((r !== "cafe" && r !== "vino") || /\b(color|tono|en|a)\s+(cafe|vino)\b/.test(c)));
     const hex = /#([0-9a-f]{6}|[0-9a-f]{3})\b/i.exec(textoOriginal.toLowerCase());
     const fondo = tiene("fondo", "pantalla");
 
@@ -90,7 +100,8 @@ export function interpretar(textoOriginal: string): Interpretacion {
 
     // ----- letras -----
     if (tiene("letra", "tipograf", "fuente", "texto", "escritura")) {
-      if (tiene("grande", "agrand", "chic", "pequen")) { out.noEntendi.push("Todavía no puedo cambiar el tamaño de las letras, pero sí el estilo (elegante, moderna, redonda, fuerte…)."); aviso = true; }
+      const agrandar = tiene("grande", "agrand"), achicar = tiene("chica", "chico", "chiquit", "pequen", "achic");
+      if (agrandar || achicar) add({ t: "letraDelta", n: agrandar ? 0.1 : -0.1 }, agrandar ? "Agrandé las letras." : "Achiqué las letras.");
       const f = FUENTES.find(([, p]) => tiene(...p));
       if (f) add({ t: "fuente", v: f[0] }, `Cambié la tipografía a una más ${({ elegant: "elegante", modern: "moderna", friendly: "amigable", heritage: "fuerte", mono: "técnica", fashion: "de moda", editorial: "editorial", space: "geométrica" } as Record<string, string>)[f[0]]}.`);
     }
@@ -154,7 +165,7 @@ export function interpretar(textoOriginal: string): Interpretacion {
     if (amb && out.ajustes.length === antes) add({ t: "ambiente", v: amb[0] }, `Lo llevé hacia un estilo más ${amb[0]}: tipografía, botones, esquinas y espacios.`);
 
     if (tiene("no me gusta", "feo", "horrible", "no convence", "otro diseno", "cambia todo", "cambialo todo", "distinto", "diferente") && out.ajustes.length === antes) add({ t: "variante" }, "Te busco una propuesta completamente distinta.");
-    if (out.ajustes.length === antes && c.length > 2 && !aviso) out.noEntendi.push(c);
+    if (out.ajustes.length === antes && c.length > 2) out.noEntendi.push(c);
     if (!tiene("logo")) ultimo = out.ajustes.length > antes ? "" : ultimo;
   }
   out.noEntendi = out.noEntendi.filter((x, i, a) => a.indexOf(x) === i);
@@ -224,6 +235,5 @@ export function aplicarAjustes(base: ConfigVisual, ajustes: Ajuste[]): { visual:
       default: break;
     }
   }
-  void luminance;
   return { visual: v, notas: [...new Set(notas)] };
 }

@@ -21,6 +21,7 @@ import {
 import { TurnosPanel } from "./turnos-editor";
 import { Inicio } from "./client-extras";
 import { Asistente } from "./studio/asistente";
+import { ChatFlotante } from "./studio/chat-ia";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Brand, Busy, ErrorState, Loading } from "./common";
@@ -145,6 +146,8 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
   const set = <K extends keyof LocalInput>(key: K, value: LocalInput[K]) => setForm((p) => ({ ...p, [key]: value }));
   const setVisual = (next: LocalInput["config_visual"]) => setForm((p) => ({ ...p, config_visual: next }));
 
+  /** Cambios del asistente: quedan en la vista previa hasta tocar «Guardar cambios». */
+  const proponer = (f: LocalInput) => { setPrevio((a) => a ?? form); setForm(f); setTocoDiseno(true); };
   const save = async () => {
     setSaving(true);
     try {
@@ -262,11 +265,11 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           )}
           {tab === "diseno" && (
             <div className="space-y-5">
-              <Asistente cliente form={form} onChange={(f) => { setPrevio((a) => a ?? form); setForm(f); setTocoDiseno(true); }} />
+              <Asistente cliente localId={local.id} form={form} onChange={proponer} />
               {previo && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-surface p-4 text-xs">
-                  <span>Probaste un diseño nuevo. Todavía <strong>no está publicado</strong>: tocá «Guardar cambios» cuando te guste.</span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => { setForm(previo); setPrevio(null); setTocoDiseno(false); }}>Volver al diseño anterior</Button>
+                  <span>Hiciste cambios con el asistente. Todavía <strong>no está publicado</strong>: tocá «Guardar cambios» cuando te guste.</span>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setForm(previo); setPrevio(null); setTocoDiseno(false); }}>Volver a como estaba</Button>
                 </div>
               )}
             </div>
@@ -415,6 +418,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           </aside>
         )}
       </div>
+      <ChatFlotante local={form} localId={local.id} onCambio={(f) => { proponer(f); setTab("diseno"); }} />
     </>
   );
 }
