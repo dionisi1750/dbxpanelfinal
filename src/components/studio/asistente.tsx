@@ -216,7 +216,7 @@ export function Asistente({ form, onChange, cliente = false, localId }: { form: 
       )}
 
       <Dialog open={abierto} onOpenChange={(o) => { if (!o) cerrar(); }}>
-        <DialogContent className={fase === "listo" ? "flex h-[92vh] max-w-4xl flex-col overflow-hidden p-4 sm:p-6" : "max-h-[90vh] max-w-xl overflow-auto"}>
+        <DialogContent className={fase === "listo" ? "flex h-[92vh] w-[96vw] max-w-6xl flex-col overflow-hidden p-4 sm:p-6" : "max-h-[90vh] max-w-xl overflow-auto"}>
           <DialogHeader>
             <DialogTitle className={fase === "listo" && cliente ? "ai-shimmer" : undefined}>{titulo}</DialogTitle>
             <DialogDescription>{fase === "preguntas" ? `Paso ${paso + 1} de ${PASOS} · ${ayuda}` : ayuda}</DialogDescription>

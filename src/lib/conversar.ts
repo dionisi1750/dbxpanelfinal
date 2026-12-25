@@ -13,9 +13,20 @@ const CONSEJOS: [RegExp, string][] = [
   [/atenci|cliente|queja|reseñ/i, "Para mejorar la atención: saludá apenas entran, avisá los tiempos de espera, contestá todas las reseñas (también las malas, con calma) y preguntá «¿qué mejorarías?» a quienes vuelven seguido."],
 ];
 
+const NO_PUEDO = "Eso no lo puedo hacer desde el chat. ";
+const LIMITES: [RegExp, string][] = [
+  [/(premio|descuento|regalo|sorteo).*(reseñ|estrella)|(reseñ|estrella).*(premio|descuento|regalo|sorteo)/i, "Google no permite premiar opiniones. Puedo ponerle al botón un texto neutro, como «Contanos tu experiencia»."],
+  [/\b(sac|quit|ocult|borr|elimin)\S*\s.*reseñ/i, "El botón de reseñas se muestra siempre, para que cualquier persona pueda opinar. Sí puedo cambiarle el texto o moverlo más abajo."],
+  [/\b(cambi|sub|reemplaz|carg)\S*\s+(el |la |mi |otro |otra |un |una |las |los |mis )?(nuev[oa] )?(logo|fotos?|pdf)(?!\S)(?!.*(grande|chico|tama|forma|redond|c[ií]rculo))/i, "Los archivos se cargan en la pestaña «Contenido». Si no ves la opción del logo, pedilo por «Ayuda por WhatsApp»."],
+  [/\b(cambi)\S*\s.*(enlace|link|url|direcci[oó]n web) de (la |mi )?p[aá]gina/i, "Cambiar el enlace rompería los QR y placas ya impresos, así que lo ve soporte."],
+  [/\b(cobr|carrito|tienda online|vender online|mercado ?pago)/i, "La página no cobra ni tiene carrito. Si ya usás un servicio para eso, puedo agregar un botón con su enlace."],
+];
+
 export async function decidir(mensaje: string, local: LocalInput, historial: Turno[], visitas?: Visitas): Promise<Decision> {
   const ia = await consultarIA(mensaje, local, historial, visitas);
   if (ia) return ia;
+  const limite = LIMITES.find(([r]) => r.test(mensaje))?.[1];
+  if (limite) return { respuesta: NO_PUEDO + limite, acciones: [], sugerencias: [] };
   const i = interpretar(mensaje);
   const esPregunta = /\?|^\s*(c[oó]mo|qu[eé]|cu[aá]l|dame|ideas?|ayudame)\b/i.test(mensaje);
   const consejo = CONSEJOS.find(([r]) => r.test(mensaje))?.[1];

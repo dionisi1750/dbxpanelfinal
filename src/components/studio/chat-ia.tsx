@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Eye, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Eye, Maximize2, Minimize2, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "../ui/button";
 import { MiniPage } from "../mini-page";
 import * as api from "@/lib/api";
@@ -23,6 +24,34 @@ export function Tipeo({ texto, ms = 18, alAvanzar }: { texto: string; ms?: numbe
   }, [texto, ms]);
   useEffect(() => { alAvanzar?.(); }, [n, alAvanzar]);
   return <>{texto.slice(0, n)}{n < texto.length && <span className="ai-caret" aria-hidden="true" />}</>;
+}
+
+const FRASES = ["Pensando", "Elucubrando", "Leyendo tu página", "Maquinando ideas", "Atando cabos", "Mezclando colores", "Puliendo detalles", "Buscando la mejor forma", "Casi listo"];
+
+/** Indicador de espera: la frase va rotando para que se note que sigue trabajando. */
+function Pensando({ alAvanzar }: { alAvanzar: () => void }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    alAvanzar();
+    if (sinMovimiento()) return;
+    const t = window.setInterval(() => setI((x) => (x + 1) % FRASES.length), 1700);
+    return () => window.clearInterval(t);
+  }, [alAvanzar]);
+  return (
+    <div role="status" className="ai-pop w-fit space-y-2 rounded-md bg-surface px-3 py-2 text-muted-foreground">
+      <div className="flex items-center gap-2">
+        <Sparkles className="size-4 animate-spin text-primary [animation-duration:2.4s] motion-reduce:animate-none" />
+        <span key={i} className="ai-pop animate-pulse motion-reduce:animate-none">{FRASES[i]}</span>
+        <span className="flex gap-1" aria-hidden="true">
+          {[0, 150, 300].map((d) => <span key={d} className="size-1.5 animate-bounce rounded-full bg-primary motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />)}
+        </span>
+      </div>
+      <div aria-hidden="true" className="space-y-1">
+        <div className="h-1.5 w-40 animate-pulse rounded-full bg-muted-foreground/25 motion-reduce:animate-none" />
+        <div className="h-1.5 w-28 animate-pulse rounded-full bg-muted-foreground/25 [animation-delay:250ms] motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
 }
 
 interface Mensaje {
@@ -129,14 +158,14 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div ref={caja} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-xs" aria-live="polite">
+      <div ref={caja} className="chat-mensajes min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-xs" aria-live="polite">
         <div className="max-w-[92%] rounded-md bg-surface px-3 py-2">{saludo}</div>
         {mensajes.map((m) => m.rol === "yo" ? (
-          <p key={m.id} className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-primary-foreground">{m.texto}</p>
+          <p key={m.id} className="ai-pop ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-primary-foreground">{m.texto}</p>
         ) : (
-          <div key={m.id} className="max-w-[95%] space-y-2 rounded-md bg-surface px-3 py-2">
+          <div key={m.id} className="ai-pop max-w-[95%] space-y-2 rounded-md bg-surface px-3 py-2">
             {m.texto && <p className="whitespace-pre-wrap">{m.id === nuevo ? <Tipeo texto={m.texto} ms={10} alAvanzar={bajar} /> : m.texto}</p>}
-            {m.cambios && <ul className="list-disc space-y-1 pl-4">{m.cambios.map((c) => <li key={c} className="break-words">{c}</li>)}</ul>}
+            {m.cambios && <ul className="list-disc space-y-1 pl-4">{m.cambios.map((c, i) => <li key={c} className="ai-pop break-words" style={{ animationDelay: `${i * 120}ms`, animationFillMode: "both" }}>{c}</li>)}</ul>}
             {m.avisos?.map((a) => <p key={a} className="text-muted-foreground">⚠ {a}</p>)}
             {m.estado === "pendiente" && confirmar && (
               <div className="flex flex-wrap gap-2">
@@ -150,7 +179,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
             {m.estado === "descartado" && <p className="text-muted-foreground">Descartado.</p>}
           </div>
         ))}
-        {pensando && <div className="w-fit rounded-md bg-surface px-3 py-2 text-muted-foreground">Pensando<span className="ai-caret" aria-hidden="true" /></div>}
+        {pensando && <Pensando alAvanzar={bajar} />}
       </div>
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -179,15 +208,23 @@ export function ChatFlotante({ local, localId, onCambio }: { local: LocalInput; 
     window.addEventListener(ABRIR_CHAT, abrir);
     return () => window.removeEventListener(ABRIR_CHAT, abrir);
   }, []);
-  if (!abierto) return (
-    <Button type="button" size="lg" className="fixed bottom-20 right-4 z-40 rounded-full shadow-lg" onClick={() => setAbierto(true)}><Sparkles />Chat con IA</Button>
-  );
-  return (
+  const [grande, setGrande] = useState(() => { try { return localStorage.getItem("dbx-chat-grande") === "1"; } catch { return false; } });
+  const agrandar = () => setGrande((g) => { try { localStorage.setItem("dbx-chat-grande", g ? "0" : "1"); } catch { /* se recuerda solo en esta visita */ } return !g; });
+  // Se dibuja en <body>: así queda fijo en la pantalla aunque algún contenedor del panel tenga animaciones o transformaciones.
+  return createPortal(!abierto ? (
+    <Button type="button" size="lg" className="fixed bottom-20 right-4 z-40 h-14 rounded-full px-6 text-base shadow-2xl ring-2 ring-background" onClick={() => setAbierto(true)}>
+      <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-primary opacity-20 [animation-duration:2.5s] motion-reduce:hidden" />
+      <Sparkles />Chat con IA
+    </Button>
+  ) : (
     <section aria-label="Chat con IA" onKeyDown={(e) => { if (e.key === "Escape") setAbierto(false); }}
-      className="fixed inset-x-2 bottom-2 top-16 z-40 flex flex-col gap-2 rounded-xl border bg-background p-3 shadow-2xl sm:left-auto sm:right-4 sm:top-auto sm:h-[min(640px,85vh)] sm:w-[400px]">
+      className={`ai-pop fixed inset-x-2 bottom-2 top-16 z-40 flex flex-col gap-2 rounded-xl border bg-background p-3 shadow-2xl sm:left-auto sm:right-4 sm:top-auto ${grande ? "sm:h-[92vh] sm:w-[min(820px,calc(100vw-2rem))] [&_.chat-mensajes]:text-base [&_textarea]:text-base" : "sm:h-[min(720px,85vh)] sm:w-[440px] [&_.chat-mensajes]:text-sm"}`}>
       <header className="flex items-center justify-between">
         <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4" />Tu asistente</p>
-        <Button type="button" variant="ghost" size="icon" aria-label="Cerrar el chat" onClick={() => setAbierto(false)}><X /></Button>
+        <div className="flex gap-1">
+          <Button type="button" variant="ghost" size="icon" className="max-sm:hidden" aria-label={grande ? "Achicar el chat" : "Agrandar el chat"} title={grande ? "Achicar" : "Agrandar"} aria-pressed={grande} onClick={agrandar}>{grande ? <Minimize2 /> : <Maximize2 />}</Button>
+          <Button type="button" variant="ghost" size="icon" aria-label="Cerrar el chat" onClick={() => setAbierto(false)}><X /></Button>
+        </div>
       </header>
       <div className="min-h-0 flex-1">
         <Conversacion local={local} onCambio={onCambio} confirmar clave={localId ? `dbx-chat-${localId}` : null}
@@ -195,5 +232,5 @@ export function ChatFlotante({ local, localId, onCambio }: { local: LocalInput; 
           saludo="Hola. Puedo cambiar tu página conversando y darte ideas para tu negocio. Antes de aplicar un cambio te lo muestro." />
       </div>
     </section>
-  );
+  ), document.body);
 }
