@@ -152,7 +152,7 @@ function una(local: LocalInput, a: Accion): { local: LocalInput; desc?: string; 
       if (link && !enlaceValido(link)) return no("El enlace de la novedad no es válido.");
       return { local: conCv({ promo: { activo: true, texto, link, vence: "" } }), desc: `Publicar la novedad «${texto}»` };
     }
-    case "novedadVence": return /^\d{4}-\d{2}-\d{2}$/.test(String(c.v)) && cv.promo.texto ? { local: conCv({ promo: { ...cv.promo, vence: String(c.v) } }), desc: `La novedad vence el ${String(c.v).split("-").reverse().join("/")}` } : no("No pude poner esa fecha de vencimiento.");
+    case "novedadVence": return /^\d{4}-\d{2}-\d{2}$/.test(String(c.v)) && String(c.v) >= new Date().toLocaleDateString("en-CA") && cv.promo.texto ? { local: conCv({ promo: { ...cv.promo, vence: String(c.v) } }), desc: `La novedad vence el ${String(c.v).split("-").reverse().join("/")}` } : no("No pude poner esa fecha de vencimiento.");
     case "novedadQuitar": return { local: conCv({ promo: { ...cv.promo, activo: false } }), desc: "Quitar la novedad" };
     case "horarioDia": {
       const dia = Math.trunc(n);
@@ -186,6 +186,26 @@ function una(local: LocalInput, a: Accion): { local: LocalInput; desc?: string; 
   }
 }
 
+/** Explica por qué un cambio válido podría no verse todavía en la página. */
+function noSeVe(l: LocalInput, a: AccionContenido): string {
+  if (l.modulo === 1) return "Este local es solo de reseñas (lleva directo a Google), así que este cambio no se ve en la página.";
+  const falta: Record<string, [boolean, string]> = {
+    whatsapp: [!l.whatsapp, "tu WhatsApp"], maps: [!l.maps_url, "la ubicación"], instagram: [!l.instagram, "Instagram"], facebook: [!l.facebook, "Facebook"],
+    tiktok: [!l.tiktok, "TikTok"], web: [!l.web, "el sitio web"], tel: [!l.telefono, "el teléfono"], carta: [!l.config_visual.carta_url, "la carta en PDF"], horarios: [!l.horarios, "los horarios"],
+  };
+  const d = a.t === "texto" ? falta[String(a.k)] : undefined;
+  if (d?.[0]) return `El texto queda guardado, pero el botón no aparece hasta que cargues ${d[1]}.`;
+  const seccion: Record<string, string> = { novedad: "", whatsapp: "whatsapp", maps_url: "ubicacion", horarios: "horarios", video_url: "video" };
+  const s = a.t === "campo" ? seccion[String(a.k)] : a.t === "botonAgregar" ? "extras" : undefined;
+  return s && l.config_visual.secciones_ocultas.includes(s) ? `La tarjeta «${sectionLabels[s] ?? s}» está oculta. Pedime que la muestre.` : "";
+}
+
+/** El texto de horarios que ve el cliente, armado desde la semana. */
+const textoSemana = (s: ConfigVisual["horarios_semana"]) => [1, 2, 3, 4, 5, 6, 0].map((n) => {
+  const t = s.find((d) => d.dia === n)?.turnos ?? [];
+  return `${DIAS[n]![0]!.toUpperCase()}${DIAS[n]!.slice(1)}: ${t.length ? t.map((x) => `${x.desde} a ${x.hasta}`).join(" y ") : "Cerrado"}`;
+}).join("\n");
+
 export function aplicarAcciones(local: LocalInput, acciones: Accion[]): { local: LocalInput; cambios: string[]; avisos: string[] } {
   let actual = local;
   const cambios: string[] = [];
@@ -194,8 +214,20 @@ export function aplicarAcciones(local: LocalInput, acciones: Accion[]): { local:
     const r = una(actual, a);
     const cambio = JSON.stringify(r.local) !== JSON.stringify(actual);
     if (cambio && r.desc) cambios.push(r.desc);
+    const oculto = cambio ? noSeVe(r.local, a as AccionContenido) : "";
+    if (oculto) avisos.push(oculto);
     if (r.aviso) avisos.push(r.aviso);
     actual = r.local;
+  }
+  // Cambiar días sueltos no modifica el texto visible: se rearma cuando es seguro hacerlo.
+  const semana = actual.config_visual.horarios_semana;
+  if (semana !== local.config_visual.horarios_semana && !acciones.some((a) => a.t === "campo" && (a as AccionContenido).k === "horarios")) {
+    // La semana viene precargada de fábrica: solo se publica si llegaron los 7 días o si el texto ya salía de ella.
+    const dias = new Set(acciones.filter((a) => a.t === "horarioDia").map((a) => (a as AccionContenido).n));
+    if (dias.size === 7 || local.horarios === textoSemana(local.config_visual.horarios_semana)) {
+      actual = { ...actual, horarios: textoSemana(semana) };
+      cambios.push("Actualizar el texto de horarios que se ve en la página");
+    } else avisos.push("El texto de horarios que se ve no cambió. Decime el horario completo de la semana y lo actualizo.");
   }
   return { local: actual, cambios: [...new Set(cambios)], avisos: [...new Set(avisos)] };
 }

@@ -2,7 +2,7 @@
 import type { Accion } from "./acciones";
 import { interpretar } from "./ajustes";
 import { VENTAS } from "./dinamicas";
-import { consultarIA, type Turno, type Visitas } from "./ia";
+import { consultarIA, type Adjunto, type Turno, type Visitas } from "./ia";
 import type { LocalInput } from "./types";
 
 export interface Decision { respuesta: string; acciones: Accion[]; sugerencias: string[] }
@@ -16,6 +16,7 @@ const CONSEJOS: [RegExp, string][] = [
 
 const NO_PUEDO = "Eso no lo puedo hacer desde el chat. ";
 const LIMITES: [RegExp, string][] = [
+  [/\b(edit|cambi|configur|modific|arm|activ)\S*\s.*(agenda|turnos?)(?![a-záéíóúñ])/i, "La agenda de turnos (días, horas y servicios) se configura en la pestaña «Turnos»."],
   [/(premio|descuento|regalo|sorteo).*(reseñ|estrella)|(reseñ|estrella).*(premio|descuento|regalo|sorteo)/i, "Google no permite premiar opiniones. Puedo ponerle al botón un texto neutro, como «Contanos tu experiencia»."],
   [/\b(sac|quit|ocult|borr|elimin)\S*\s.*reseñ/i, "El botón de reseñas se muestra siempre, para que cualquier persona pueda opinar. Sí puedo cambiarle el texto o moverlo más abajo."],
   [/\b(cambi|sub|reemplaz|carg)\S*\s+(el |la |mi |otro |otra |un |una |las |los |mis )?(nuev[oa] )?(logo|fotos?|pdf)(?!\S)(?!.*(grande|chico|tama|forma|redond|c[ií]rculo))/i, "Los archivos se cargan en la pestaña «Contenido». Si no ves la opción del logo, pedilo por «Ayuda por WhatsApp»."],
@@ -29,12 +30,13 @@ export function pideAplicar(mensaje: string) {
   return /^((si|dale|ok|okey|bueno|va|perfecto|listo|de una|me gusta) )*((quiero que|podes|podrias) )?(lo )?(aplica|aplicalo|aplicala|aplicar|aplicame|apliques|aplique|confirmo|confirmalo|confirmar|hacelo|cambialo)( (este|ese|el|los|esos|estos))?( cambios?)?( (ya|por favor|porfa|porfavor))*$/.test(m);
 }
 
-/** La IA dice que ya preparó o hizo algo, aunque no haya mandado ningún cambio. */
-export const anunciaCambio = (texto: string) => /(prepar[eé] (el|ese|este) cambio|apliqué|ya cambié|actualicé|modifiqué|que lo aplique)/i.test(texto);
+/** La IA afirma que hizo (o está haciendo) un cambio. Solo vale si de verdad hay uno. */
+export const anunciaCambio = (texto: string) => /(?:^|[^a-záéíóúñ])(?:(?:configuré|ajusté|renombré|activé|desactivé|apliqué|actualicé|modifiqué|cambié|quité|saqué|oculté|publiqué|guardé|programé)(?![a-záéíóúñ])|(?:dejé|puse|agregué|preparé) (?:el|la|los|las|tu|tus|ese|este) (?!texto|mensaje)|ya (?:te )?(?:quedó|quedaron|está|están) (?:aplicad|configurad|guardad|cambiad|actualizad|publicad)|(?:te )?(?:lo|la|los|las) (?:aplico|configuro|actualizo|guardo)(?![a-záéíóúñ])|voy a (?:dejar|cambiar|aplicar|configurar|actualizar)|que (?:lo|los|la) apliques?(?![a-záéíóúñ]))/i.test(texto);
 
-export async function decidir(mensaje: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false): Promise<Decision> {
-  const ia = await consultarIA(mensaje, local, historial, visitas, vendedor);
+export async function decidir(mensaje: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false, adjunto?: Adjunto): Promise<Decision> {
+  const ia = await consultarIA(mensaje, local, historial, visitas, vendedor, adjunto);
   if (ia) return vendedor ? { ...ia, acciones: [] } : ia;
+  if (!ia && adjunto) return { respuesta: "No pude leer el archivo recién. Probá de nuevo en un momento, con un archivo más liviano, o escribime los datos.", acciones: [], sugerencias: [] };
   if (vendedor) return { respuesta: VENTAS.find(([r]) => r.test(mensaje))![1], acciones: [], sugerencias: [] };
   const limite = LIMITES.find(([r]) => r.test(mensaje))?.[1];
   if (limite) return { respuesta: NO_PUEDO + limite, acciones: [], sugerencias: [] };

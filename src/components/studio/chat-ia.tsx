@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Eye, Maximize2, Minimize2, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, Eye, Maximize2, Minimize2, Paperclip, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "../ui/button";
 import { MiniPage } from "../mini-page";
 import * as api from "@/lib/api";
 import { aplicarAcciones, type Accion } from "@/lib/acciones";
 import { anunciaCambio, decidir, pideAplicar } from "@/lib/conversar";
+import { ACEPTA, prepararAdjunto } from "@/lib/adjuntos";
+import type { Adjunto } from "@/lib/ia";
+import { toast } from "sonner";
 import { PROMO, accionesRapidas, resumenSemanal } from "@/lib/dinamicas";
 import type { Visitas } from "@/lib/ia";
 import type { LocalInput } from "@/lib/types";
@@ -84,6 +87,7 @@ interface Props {
 
 export function Conversacion({ local, onCambio, confirmar, saludo, clave = null, visitas, onVariante, inicial, vendedor = false, resumenTexto }: Props) {
   const [copiado, setCopiado] = useState(0);
+  const [adjunto, setAdjunto] = useState<Adjunto | null>(null);
   const [mensajes, setMensajes] = useState<Mensaje[]>(() => leer(clave));
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -105,31 +109,33 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
   const cambiar = (l: LocalInput) => { actual.current = l; onCambio(l); };
 
   const enviar = async (t: string) => {
-    const msg = t.trim();
+    const archivo = adjunto;
+    const msg = t.trim() || (archivo ? "Analizá este archivo" : "");
     if (!msg || ocupado.current) return;
+    setAdjunto(null);
     setTexto("");
     const id = Date.now();
-    const mio: Mensaje = { id, rol: "yo", texto: msg };
+    const mio: Mensaje = { id, rol: "yo", texto: archivo ? `📎 ${archivo.nombre}\n${msg}` : msg };
     const anterior = [...mensajes].reverse().find((m) => m.rol === "yo");
     const ultimo = mensajes[mensajes.length - 1];
-    if (anterior && normal(anterior.texto) === normal(msg) && (ultimo?.estado === "pendiente" || ultimo?.estado === "aplicado") && !/\b(mas|menos|otra|de nuevo)\b/.test(normal(msg))) {
+    if (!archivo && anterior && normal(anterior.texto) === normal(msg) && (ultimo?.estado === "pendiente" || ultimo?.estado === "aplicado") && !/\b(mas|menos|otra|de nuevo)\b/.test(normal(msg))) {
       setNuevo(id + 1);
       agregar(mio, { id: id + 1, rol: "ia", texto: ultimo.estado === "pendiente" ? "Ya te preparé ese cambio: tocá «Aplicar» en la propuesta de arriba." : "Ese cambio ya lo hice. Si querés más, pedímelo con «un poco más»." });
       return;
     }
-    const aplicarYa = confirmar && pideAplicar(msg);
+    const aplicarYa = !archivo && confirmar && pideAplicar(msg);
     const pendiente = aplicarYa ? [...mensajes].reverse().find((m) => m.estado === "pendiente") : undefined;
     if (pendiente) {
       resolver(pendiente, true);
       setNuevo(id + 1);
-      agregar(mio, { id: id + 1, rol: "ia", texto: "Listo, apliqué el cambio. Ahora guardá para publicarlo." });
+      agregar(mio, { id: id + 1, rol: "ia", texto: "Listo, apliqué el cambio en la vista previa. Tocá «Guardar» para publicarlo." });
       return;
     }
     ocupado.current = true; setPensando(true); agregar(mio);
     try {
-      const historial = mensajes.slice(-12).map((m) => ({ rol: m.rol, texto: [m.texto, m.cambios?.length ? `[Cambios ${m.estado ?? ""}: ${m.cambios.join("; ")}]` : ""].join(" ").trim() }));
+      const historial = mensajes.slice(-12).map((m) => ({ rol: m.rol, texto: [m.texto, m.cambios?.length ? `[Cambios ${m.estado ?? ""}: ${m.cambios.join("; ")}]` : m.rol === "ia" ? "[Sin cambios en la página]" : ""].join(" ").trim() }));
       // Un mínimo de espera para que el indicador se llegue a ver.
-      const [d] = await Promise.all([decidir(msg, actual.current, historial, visitas, vendedor), new Promise((listo) => window.setTimeout(listo, 1800))]);
+      const [d] = await Promise.all([decidir(msg, actual.current, historial, visitas, vendedor, archivo ?? undefined), new Promise((listo) => window.setTimeout(listo, 1800))]);
       const r: Mensaje = { id: id + 1, rol: "ia", texto: d.respuesta, sugerencias: d.sugerencias };
       if (d.acciones.some((a) => a.t === "variante") && onVariante) { onVariante(); return; }
       if (d.acciones.length === 1 && d.acciones[0]!.t === "variante") r.texto = "Para una propuesta completamente distinta tocá «Hablar con el asistente».";
@@ -146,10 +152,13 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
           r.texto = r.texto || (directo ? "Listo, mirá la vista previa." : "Esto es lo que cambiaría:");
           if (directo) cambiar(res.local);
         } else if (!res.avisos.length) r.texto = "Eso ya está así, no hizo falta cambiar nada.";
-        else r.texto = "";
+        else r.texto = "No cambié nada:";
       } else if (!vendedor && anunciaCambio(r.texto)) {
-        r.texto = "Todavía no preparé ningún cambio. Decime en una frase qué querés cambiar, por ejemplo «cambiá el nombre a Café Centro».";
+        r.sugerencias = [];
+        r.texto = "No cambié nada en tu página. Puede que eso no se pueda hacer desde el chat (la agenda de turnos, por ejemplo, va en la pestaña «Turnos») o que me falte el dato exacto. Decime en una frase qué querés cambiar.";
       }
+      // Con una propuesta pendiente todavía no se hizo nada, diga lo que diga la IA.
+      if (r.estado === "pendiente" && anunciaCambio(r.texto)) r.texto = "Esto es lo que cambiaría. Todavía no está hecho: tocá «Aplicar».";
       if (r.texto || r.avisos?.length) { setNuevo(r.id); agregar(r); }
     } finally {
       ocupado.current = false; setPensando(false);
@@ -199,7 +208,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
               </div>
             )}
             {viendo === m.id && <div className="phone-frame" style={{ zoom: 0.8 }}><MiniPage local={aplicarAcciones(local, m.acciones ?? []).local} preview /></div>}
-            {confirmar && m.estado === "aplicado" && <p className="text-muted-foreground">✓ Aplicado. Falta guardar para publicarlo.</p>}
+            {confirmar && m.estado === "aplicado" && <p className="text-muted-foreground">✓ Aplicado en la vista previa. Para publicarlo tocá «Guardar».</p>}
             {m.texto.length > 90 && <button type="button" className="flex items-center gap-1 text-[11px] text-muted-foreground" onClick={() => copiar(m)}><Copy className="size-3" />{copiado === m.id ? "Copiado" : "Copiar texto"}</button>}
             {m.estado === "descartado" && <p className="text-muted-foreground">Descartado.</p>}
           </div>
@@ -212,10 +221,24 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
         </div>
       )}
       {/* No es un <form>: este chat puede quedar dentro del formulario del local. */}
+      {adjunto && (
+        <p className="flex items-center gap-2 rounded-md border bg-surface px-2 py-1 text-[11px]">
+          <Paperclip className="size-3 shrink-0" /><span className="truncate">{adjunto.nombre}</span>
+          <span className="text-muted-foreground">Se envía a Google: sin caras, documentos ni datos de clientes.</span>
+          <button type="button" className="ml-auto" aria-label="Quitar archivo" onClick={() => setAdjunto(null)}><X className="size-3" /></button>
+        </p>
+      )}
       <div className="flex gap-2">
+        <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border transition hover:bg-surface" title="Adjuntar foto, PDF o texto">
+          <Paperclip className="size-4" /><span className="sr-only">Adjuntar archivo</span>
+          <input type="file" accept={ACEPTA} className="sr-only" disabled={pensando} onChange={(e) => {
+            const f = e.target.files?.[0]; e.target.value = "";
+            if (f) prepararAdjunto(f).then(setAdjunto).catch((x: unknown) => toast.error(x instanceof Error ? x.message : "No pude leer el archivo."));
+          }} />
+        </label>
         <textarea className="field-input flex-1 resize-none" rows={2} maxLength={600} value={texto} aria-label="Escribile al asistente" placeholder="Preguntame o pedí un cambio…"
           onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(texto); } }} />
-        <Button type="button" size="icon" aria-label="Enviar" disabled={!texto.trim() || pensando} onClick={() => void enviar(texto)}><Send /></Button>
+        <Button type="button" size="icon" aria-label="Enviar" disabled={(!texto.trim() && !adjunto) || pensando} onClick={() => void enviar(texto)}><Send /></Button>
       </div>
       {clave && mensajes.length > 0 && <button type="button" className="flex items-center gap-1 self-start text-[10px] text-muted-foreground" onClick={() => setMensajes([])}><Trash2 className="size-3" />Borrar conversación</button>}
     </div>
@@ -255,7 +278,7 @@ export function ChatFlotante({ local, localId, onCambio, cliente = false }: { lo
         </div>
       </header>
       <div className="min-h-0 flex-1">
-        <Conversacion local={local} onCambio={onCambio} confirmar vendedor={vendedor} resumenTexto={semana} clave={localId ? `dbx-chat-${cliente ? "cliente-" : ""}${localId}` : null}
+        <Conversacion local={local} onCambio={onCambio} confirmar vendedor={vendedor} resumenTexto={semana} clave={localId ? `dbx-chat-v2-${cliente ? "cliente-" : ""}${localId}` : null}
           visitas={stats.data ? { total: stats.data.total, ultimos30: stats.data.last30Days } : undefined}
           saludo="Hola. Puedo cambiar tu página conversando y darte ideas para tu negocio. Antes de aplicar un cambio te lo muestro." />
       </div>

@@ -6,6 +6,7 @@ import type { LocalInput } from "./types";
 
 export interface Turno { rol: "yo" | "ia"; texto: string }
 export interface RespuestaIA { respuesta: string; acciones: Accion[]; sugerencias: string[] }
+export interface Adjunto { nombre: string; tipo: string; datos: string }
 export interface Visitas { total: number; ultimos30: number }
 
 /** Resumen para la IA: del contacto solo viaja si está cargado o no, nunca el dato. */
@@ -24,13 +25,14 @@ export function resumen(l: LocalInput, visitas?: Visitas) {
   };
 }
 
-export async function consultarIA(texto: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false): Promise<RespuestaIA | null> {
+export async function consultarIA(texto: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false, adjunto?: Adjunto): Promise<RespuestaIA | null> {
   let reloj: ReturnType<typeof setTimeout> | undefined;
   try {
-    const espera = new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("timeout")), 40_000); });
-    const body = { texto, historial: historial.slice(-12), contexto: resumen(local, visitas), ...(vendedor ? { modo: "vendedor" } : {}) };
+    const espera = new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("timeout")), adjunto ? 65_000 : 40_000); });
+    const body = { texto, historial: historial.slice(-12), contexto: resumen(local, visitas), ...(vendedor ? { modo: "vendedor" } : {}), ...(adjunto ? { adjunto: { tipo: adjunto.tipo, datos: adjunto.datos } } : {}) };
     const { data, error } = await Promise.race([supabase.functions.invoke("interpretar-cambio", { body }), espera]);
-    if (error || !data?.ok) return null;
+    // Si la función todavía es la vieja, no vio el archivo: mejor no inventar.
+    if (error || !data?.ok || (adjunto && !data.adjunto)) return null;
     const lista: unknown = data.acciones ?? data.ajustes;
     const acciones = Array.isArray(lista) ? (lista as Accion[]) : [];
     const respuesta = String(data.respuesta || data.pregunta || (Array.isArray(data.entendi) ? data.entendi.join(" ") : "") || "");
