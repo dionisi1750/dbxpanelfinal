@@ -418,7 +418,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
           </aside>
         )}
       </div>
-      <ChatFlotante local={form} localId={local.id} onCambio={(f) => { proponer(f); setTab("diseno"); }} />
+      <ChatFlotante cliente local={form} localId={local.id} onCambio={(f) => { proponer(f); setTab("diseno"); }} />
     </>
   );
 }

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Eye, Maximize2, Minimize2, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, Eye, Maximize2, Minimize2, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "../ui/button";
 import { MiniPage } from "../mini-page";
 import * as api from "@/lib/api";
 import { aplicarAcciones, type Accion } from "@/lib/acciones";
-import { decidir } from "@/lib/conversar";
+import { anunciaCambio, decidir, pideAplicar } from "@/lib/conversar";
+import { PROMO, accionesRapidas, resumenSemanal } from "@/lib/dinamicas";
 import type { Visitas } from "@/lib/ia";
 import type { LocalInput } from "@/lib/types";
 
@@ -30,11 +31,11 @@ const FRASES = ["Pensando", "Elucubrando", "Leyendo tu página", "Maquinando ide
 
 /** Indicador de espera: la frase va rotando para que se note que sigue trabajando. */
 function Pensando({ alAvanzar }: { alAvanzar: () => void }) {
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => 1 + Math.floor(Math.random() * (FRASES.length - 1)));
   useEffect(() => {
     alAvanzar();
-    if (sinMovimiento()) return;
-    const t = window.setInterval(() => setI((x) => (x + 1) % FRASES.length), 1700);
+    // La frase cambia aunque Windows tenga las animaciones apagadas: es texto, no movimiento.
+    const t = window.setInterval(() => setI((x) => (x + 1) % FRASES.length), 900);
     return () => window.clearInterval(t);
   }, [alAvanzar]);
   return (
@@ -60,7 +61,6 @@ interface Mensaje {
   estado?: "pendiente" | "aplicado" | "descartado";
 }
 
-const INICIALES = ["¿Qué hago si tengo pocas visitas?", "Dame ideas de promos", "Hacé la página más elegante", "Letras más grandes"];
 const normal = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\W+/g, " ").trim();
 const leer = (clave: string | null): Mensaje[] => {
   if (!clave) return [];
@@ -77,9 +77,13 @@ interface Props {
   visitas?: Visitas | undefined;
   onVariante?: (() => void) | undefined;
   inicial?: LocalInput | undefined;
+  /** Solo admin: ayuda para vender DBX, sin tocar la página. */
+  vendedor?: boolean;
+  resumenTexto?: string | undefined;
 }
 
-export function Conversacion({ local, onCambio, confirmar, saludo, clave = null, visitas, onVariante, inicial }: Props) {
+export function Conversacion({ local, onCambio, confirmar, saludo, clave = null, visitas, onVariante, inicial, vendedor = false, resumenTexto }: Props) {
+  const [copiado, setCopiado] = useState(0);
   const [mensajes, setMensajes] = useState<Mensaje[]>(() => leer(clave));
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -113,10 +117,19 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
       agregar(mio, { id: id + 1, rol: "ia", texto: ultimo.estado === "pendiente" ? "Ya te preparé ese cambio: tocá «Aplicar» en la propuesta de arriba." : "Ese cambio ya lo hice. Si querés más, pedímelo con «un poco más»." });
       return;
     }
+    const aplicarYa = confirmar && pideAplicar(msg);
+    const pendiente = aplicarYa ? [...mensajes].reverse().find((m) => m.estado === "pendiente") : undefined;
+    if (pendiente) {
+      resolver(pendiente, true);
+      setNuevo(id + 1);
+      agregar(mio, { id: id + 1, rol: "ia", texto: "Listo, apliqué el cambio. Ahora guardá para publicarlo." });
+      return;
+    }
     ocupado.current = true; setPensando(true); agregar(mio);
     try {
       const historial = mensajes.slice(-12).map((m) => ({ rol: m.rol, texto: [m.texto, m.cambios?.length ? `[Cambios ${m.estado ?? ""}: ${m.cambios.join("; ")}]` : ""].join(" ").trim() }));
-      const d = await decidir(msg, actual.current, historial, visitas);
+      // Un mínimo de espera para que el indicador se llegue a ver.
+      const [d] = await Promise.all([decidir(msg, actual.current, historial, visitas, vendedor), new Promise((listo) => window.setTimeout(listo, 1800))]);
       const r: Mensaje = { id: id + 1, rol: "ia", texto: d.respuesta, sugerencias: d.sugerencias };
       if (d.acciones.some((a) => a.t === "variante") && onVariante) { onVariante(); return; }
       if (d.acciones.length === 1 && d.acciones[0]!.t === "variante") r.texto = "Para una propuesta completamente distinta tocá «Hablar con el asistente».";
@@ -128,11 +141,14 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
         r.avisos = res.avisos;
         if (res.cambios.length) {
           r.cambios = res.cambios; r.acciones = d.acciones;
-          r.estado = confirmar ? "pendiente" : "aplicado";
-          r.texto = r.texto || (confirmar ? "Esto es lo que cambiaría:" : "Listo, mirá la vista previa.");
-          if (!confirmar) cambiar(res.local);
+          const directo = !confirmar || aplicarYa;
+          r.estado = directo ? "aplicado" : "pendiente";
+          r.texto = r.texto || (directo ? "Listo, mirá la vista previa." : "Esto es lo que cambiaría:");
+          if (directo) cambiar(res.local);
         } else if (!res.avisos.length) r.texto = "Eso ya está así, no hizo falta cambiar nada.";
         else r.texto = "";
+      } else if (!vendedor && anunciaCambio(r.texto)) {
+        r.texto = "Todavía no preparé ningún cambio. Decime en una frase qué querés cambiar, por ejemplo «cambiá el nombre a Café Centro».";
       }
       if (r.texto || r.avisos?.length) { setNuevo(r.id); agregar(r); }
     } finally {
@@ -154,12 +170,20 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
   };
 
   const ultimas = mensajes[mensajes.length - 1]?.sugerencias;
-  const chips = mensajes.length ? (ultimas ?? []) : INICIALES;
+  const rapidas = accionesRapidas(local, vendedor);
+  const chips = [...(ultimas ?? []).map((s) => ({ etiqueta: s, mensaje: s })), ...rapidas].filter((x, i, l) => l.findIndex((y) => y.etiqueta === x.etiqueta) === i).slice(0, ultimas?.length ? 5 : rapidas.length);
+  const copiar = (m: Mensaje) => { void navigator.clipboard?.writeText(m.texto).then(() => setCopiado(m.id)).catch(() => {}); };
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div ref={caja} className="chat-mensajes min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-xs" aria-live="polite">
         <div className="max-w-[92%] rounded-md bg-surface px-3 py-2">{saludo}</div>
+        {resumenTexto && !vendedor && (
+          <div className="ai-pop max-w-[95%] space-y-2 rounded-md border bg-surface px-3 py-2">
+            <p><strong>Tu semana.</strong> {resumenTexto}</p>
+            <Button type="button" size="sm" variant="outline" disabled={pensando} onClick={() => void enviar(PROMO.mensaje)}><Sparkles />{PROMO.etiqueta}</Button>
+          </div>
+        )}
         {mensajes.map((m) => m.rol === "yo" ? (
           <p key={m.id} className="ai-pop ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-primary-foreground">{m.texto}</p>
         ) : (
@@ -176,6 +200,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
             )}
             {viendo === m.id && <div className="phone-frame" style={{ zoom: 0.8 }}><MiniPage local={aplicarAcciones(local, m.acciones ?? []).local} preview /></div>}
             {confirmar && m.estado === "aplicado" && <p className="text-muted-foreground">✓ Aplicado. Falta guardar para publicarlo.</p>}
+            {m.texto.length > 90 && <button type="button" className="flex items-center gap-1 text-[11px] text-muted-foreground" onClick={() => copiar(m)}><Copy className="size-3" />{copiado === m.id ? "Copiado" : "Copiar texto"}</button>}
             {m.estado === "descartado" && <p className="text-muted-foreground">Descartado.</p>}
           </div>
         ))}
@@ -183,7 +208,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
       </div>
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {chips.map((s) => <button key={s} type="button" disabled={pensando} onClick={() => void enviar(s)} className="rounded-full border px-2.5 py-1 text-[11px] transition hover:bg-surface">{s}</button>)}
+          {chips.map((s) => <button key={s.etiqueta} type="button" disabled={pensando} onClick={() => void enviar(s.mensaje)} className="rounded-full border px-2.5 py-1 text-[11px] transition hover:bg-surface">{s.etiqueta}</button>)}
         </div>
       )}
       {/* No es un <form>: este chat puede quedar dentro del formulario del local. */}
@@ -200,7 +225,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
 export const ABRIR_CHAT = "dbx:abrir-chat";
 
 /** Botón flotante con el chat, disponible en cualquier pestaña del editor (admin y cliente). */
-export function ChatFlotante({ local, localId, onCambio }: { local: LocalInput; localId?: string | undefined; onCambio: (l: LocalInput) => void }) {
+export function ChatFlotante({ local, localId, onCambio, cliente = false }: { local: LocalInput; localId?: string | undefined; onCambio: (l: LocalInput) => void; cliente?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const stats = useQuery({ queryKey: ["chat-stats", localId], queryFn: () => api.getStats(localId!), enabled: abierto && Boolean(localId), retry: false });
   useEffect(() => {
@@ -210,6 +235,8 @@ export function ChatFlotante({ local, localId, onCambio }: { local: LocalInput; 
   }, []);
   const [grande, setGrande] = useState(() => { try { return localStorage.getItem("dbx-chat-grande") === "1"; } catch { return false; } });
   const agrandar = () => setGrande((g) => { try { localStorage.setItem("dbx-chat-grande", g ? "0" : "1"); } catch { /* se recuerda solo en esta visita */ } return !g; });
+  const [vendedor, setVendedor] = useState(false);
+  const semana = stats.data ? resumenSemanal(stats.data.porDia, local) : undefined;
   // Se dibuja en <body>: así queda fijo en la pantalla aunque algún contenedor del panel tenga animaciones o transformaciones.
   return createPortal(!abierto ? (
     <Button type="button" size="lg" className="fixed bottom-20 right-4 z-40 h-14 rounded-full px-6 text-base shadow-2xl ring-2 ring-background" onClick={() => setAbierto(true)}>
@@ -222,12 +249,13 @@ export function ChatFlotante({ local, localId, onCambio }: { local: LocalInput; 
       <header className="flex items-center justify-between">
         <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4" />Tu asistente</p>
         <div className="flex gap-1">
+          {!cliente && <Button type="button" size="sm" variant={vendedor ? "default" : "outline"} aria-pressed={vendedor} onClick={() => setVendedor((x) => !x)}>Modo vendedor</Button>}
           <Button type="button" variant="ghost" size="icon" className="max-sm:hidden" aria-label={grande ? "Achicar el chat" : "Agrandar el chat"} title={grande ? "Achicar" : "Agrandar"} aria-pressed={grande} onClick={agrandar}>{grande ? <Minimize2 /> : <Maximize2 />}</Button>
           <Button type="button" variant="ghost" size="icon" aria-label="Cerrar el chat" onClick={() => setAbierto(false)}><X /></Button>
         </div>
       </header>
       <div className="min-h-0 flex-1">
-        <Conversacion local={local} onCambio={onCambio} confirmar clave={localId ? `dbx-chat-${localId}` : null}
+        <Conversacion local={local} onCambio={onCambio} confirmar vendedor={vendedor} resumenTexto={semana} clave={localId ? `dbx-chat-${cliente ? "cliente-" : ""}${localId}` : null}
           visitas={stats.data ? { total: stats.data.total, ultimos30: stats.data.last30Days } : undefined}
           saludo="Hola. Puedo cambiar tu página conversando y darte ideas para tu negocio. Antes de aplicar un cambio te lo muestro." />
       </div>

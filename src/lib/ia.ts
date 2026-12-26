@@ -24,11 +24,11 @@ export function resumen(l: LocalInput, visitas?: Visitas) {
   };
 }
 
-export async function consultarIA(texto: string, local: LocalInput, historial: Turno[], visitas?: Visitas): Promise<RespuestaIA | null> {
+export async function consultarIA(texto: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false): Promise<RespuestaIA | null> {
   let reloj: ReturnType<typeof setTimeout> | undefined;
   try {
     const espera = new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("timeout")), 40_000); });
-    const body = { texto, historial: historial.slice(-12), contexto: resumen(local, visitas) };
+    const body = { texto, historial: historial.slice(-12), contexto: resumen(local, visitas), ...(vendedor ? { modo: "vendedor" } : {}) };
     const { data, error } = await Promise.race([supabase.functions.invoke("interpretar-cambio", { body }), espera]);
     if (error || !data?.ok) return null;
     const lista: unknown = data.acciones ?? data.ajustes;

@@ -1,6 +1,7 @@
 // Decide qué responder a un mensaje: primero Gemini; si no está disponible, las reglas locales (sin mostrar errores).
 import type { Accion } from "./acciones";
 import { interpretar } from "./ajustes";
+import { VENTAS } from "./dinamicas";
 import { consultarIA, type Turno, type Visitas } from "./ia";
 import type { LocalInput } from "./types";
 
@@ -22,16 +23,26 @@ const LIMITES: [RegExp, string][] = [
   [/\b(cobr|carrito|tienda online|vender online|mercado ?pago)/i, "La página no cobra ni tiene carrito. Si ya usás un servicio para eso, puedo agregar un botón con su enlace."],
 ];
 
-export async function decidir(mensaje: string, local: LocalInput, historial: Turno[], visitas?: Visitas): Promise<Decision> {
-  const ia = await consultarIA(mensaje, local, historial, visitas);
-  if (ia) return ia;
+/** «aplicalo», «dale, aplicá este cambio», «confirmo»… (una orden clara de aplicar, no un simple «dale»). */
+export function pideAplicar(mensaje: string) {
+  const m = mensaje.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]+/g, " ").trim();
+  return /^((si|dale|ok|okey|bueno|va|perfecto|listo|de una|me gusta) )*((quiero que|podes|podrias) )?(lo )?(aplica|aplicalo|aplicala|aplicar|aplicame|apliques|aplique|confirmo|confirmalo|confirmar|hacelo|cambialo)( (este|ese|el|los|esos|estos))?( cambios?)?( (ya|por favor|porfa|porfavor))*$/.test(m);
+}
+
+/** La IA dice que ya preparó o hizo algo, aunque no haya mandado ningún cambio. */
+export const anunciaCambio = (texto: string) => /(prepar[eé] (el|ese|este) cambio|apliqué|ya cambié|actualicé|modifiqué|que lo aplique)/i.test(texto);
+
+export async function decidir(mensaje: string, local: LocalInput, historial: Turno[], visitas?: Visitas, vendedor = false): Promise<Decision> {
+  const ia = await consultarIA(mensaje, local, historial, visitas, vendedor);
+  if (ia) return vendedor ? { ...ia, acciones: [] } : ia;
+  if (vendedor) return { respuesta: VENTAS.find(([r]) => r.test(mensaje))![1], acciones: [], sugerencias: [] };
   const limite = LIMITES.find(([r]) => r.test(mensaje))?.[1];
   if (limite) return { respuesta: NO_PUEDO + limite, acciones: [], sugerencias: [] };
   const i = interpretar(mensaje);
   const esPregunta = /\?|^\s*(c[oó]mo|qu[eé]|cu[aá]l|dame|ideas?|ayudame)\b/i.test(mensaje);
   const consejo = CONSEJOS.find(([r]) => r.test(mensaje))?.[1];
   if (consejo && (esPregunta || !i.ajustes.length)) return { respuesta: consejo, acciones: [], sugerencias: [] };
-  if (!i.ajustes.length) return { respuesta: i.aclaracion ?? "No estoy seguro de qué cambiar. Decime por ejemplo «fondo más oscuro», «botones redondos» o «letras más grandes».", acciones: [], sugerencias: [] };
+  if (!i.ajustes.length) return { respuesta: "Justo ahora no pude responderte bien. Probá de nuevo en unos segundos, o pedime un cambio puntual, como «letras más grandes».", acciones: [], sugerencias: [] };
   const parcial = i.noEntendi.length ? `Esta parte no la entendí: «${i.noEntendi.join("», «")}».` : "";
   return { respuesta: parcial, acciones: i.ajustes, sugerencias: [] };
 }
