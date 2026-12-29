@@ -170,7 +170,7 @@ function una(local: LocalInput, a: Accion): { local: LocalInput; desc?: string; 
       if (!amb) return no("No tengo esa ambientación.");
       const mensaje = limpio(c.v, 80);
       if (sobreResenas.test(mensaje)) return no("El mensaje de la ambientación no puede hablar de reseñas.");
-      return { local: conCv({ ambientacion: { tipo: k, activa: true, mensaje, desde: "", hasta: "" } }), desc: `Activar la ambientación «${amb.nombre}»${mensaje ? `: ${mensaje}` : ""}` };
+      return { local: conCv({ ambientacion: { ...cv.ambientacion, tipo: k, activa: true, mensaje, desde: "", hasta: "" } }), desc: `Activar la ambientación «${amb.nombre}»${mensaje ? `: ${mensaje}` : ""}` };
     }
     case "ambientacionQuitar": return { local: conCv({ ambientacion: { ...cv.ambientacion, activa: false } }), desc: "Apagar la ambientación" };
     case "pestana": {

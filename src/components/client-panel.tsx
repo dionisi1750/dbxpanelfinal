@@ -22,6 +22,8 @@ import { TurnosPanel } from "./turnos-editor";
 import { Inicio } from "./client-extras";
 import { Asistente } from "./studio/asistente";
 import { ChatFlotante } from "./studio/chat-ia";
+import { SobreSeccion } from "./sobre-seccion";
+import { CANTIDADES, EFECTOS } from "./ambiente";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Brand, Busy, ErrorState, Loading } from "./common";
@@ -257,6 +259,7 @@ function Editor({ local, acceso }: { local: Local; acceso: MiAcceso }) {
       </nav>
       <div className={`mt-8 ${editable ? "studio-grid" : ""}`}>
         <div className="min-w-0">
+          <SobreSeccion tab={tab} />
           {tab === "resumen" && (
             <>
               <Inicio local={local} form={form} go={setTab} />
@@ -529,6 +532,23 @@ function Ambientaciones({ visual: v, onChange }: { visual: Local["config_visual"
               Dejarla siempre activa
             </Button>
           </div>
+          <Field label="Efecto de los emojis">
+            <div className="flex flex-wrap gap-2">
+              {EFECTOS.map(([id, nombre]) => <Button key={id} type="button" size="sm" variant={(a.efecto ?? "caer") === id ? "default" : "outline"} aria-pressed={(a.efecto ?? "caer") === id} onClick={() => set({ efecto: id })}>{nombre}</Button>)}
+            </div>
+          </Field>
+          <Field label="Cantidad">
+            <div className="flex flex-wrap gap-2">
+              {CANTIDADES.map(([id, nombre]) => <Button key={id} type="button" size="sm" variant={(a.intensidad ?? "normal") === id ? "default" : "outline"} aria-pressed={(a.intensidad ?? "normal") === id} onClick={() => set({ intensidad: id })}>{nombre}</Button>)}
+            </div>
+          </Field>
+          <Toggle label="Tocar la pantalla lanza emojis" checked={Boolean(a.toque)} onChange={(b) => set({ toque: b })} hint="Probalo tocando la vista previa." />
+          <Field label="Sorpresa (opcional)" hint="Aparece al tocar «Abrí tu sorpresa». No puede hablar de reseñas.">
+            <input className="field-input" maxLength={80} value={a.sorpresa ?? ""} onChange={(e) => set({ sorpresa: e.target.value })} placeholder="Mostrá esto en el mostrador y te regalamos un café" />
+          </Field>
+          {typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches && (
+            <p className="rounded-md border bg-surface p-3 text-[11px]">Tu equipo tiene las animaciones apagadas, por eso ves los emojis quietos. En Windows: Configuración → Accesibilidad → Efectos visuales → Efectos de animación.</p>
+          )}
           <Field label="Saludo (opcional)" hint={`Si lo dejás vacío se muestra «${actual.saludo}».`}>
             <input className="field-input" maxLength={80} value={a.mensaje} onChange={(e) => set({ mensaje: e.target.value })} placeholder={actual.saludo} />
           </Field>

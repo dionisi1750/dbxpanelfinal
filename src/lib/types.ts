@@ -33,7 +33,7 @@ export interface ConfigVisual {
   separacion?: number;
   orden_redes?: string[];
   logo: { forma: "diseno" | "circulo" | "redondeado" | "libre"; tam: number; borde: boolean };
-  ambientacion: { tipo: string; activa: boolean; mensaje: string; desde: string; hasta: string };
+  ambientacion: { tipo: string; activa: boolean; mensaje: string; desde: string; hasta: string; efecto?: string; intensidad?: string; toque?: boolean; sorpresa?: string };
 }
 export interface Local {
   id: string;
