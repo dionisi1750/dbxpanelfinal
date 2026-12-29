@@ -472,10 +472,10 @@ function Resumen({ local }: { local: Local }) {
         ) : qrs.data.length === 0 ? (
           <p className="mt-3 text-xs text-muted-foreground">Todavía no tenés códigos QR asociados a tu página.</p>
         ) : (
-          qrs.data.map((qr) => (
+          qrs.data.map((qr, i) => (
             <div key={qr.id} className="mt-4">
               <p className="text-xs font-medium">
-                {qr.nombre} <span className="text-muted-foreground">· {qr.escaneos_total.toLocaleString("es-AR")} escaneos</span>
+                {/^placa[\s-]*\d+$/i.test(qr.nombre.trim()) ? (qrs.data.length > 1 ? `Tu placa ${i + 1}` : "Tu placa") : qr.nombre} <span className="text-muted-foreground">· {qr.escaneos_total.toLocaleString("es-AR")} escaneos</span>
               </p>
               <QRStats id={qr.id} />
             </div>
@@ -623,7 +623,7 @@ const GUIA: { titulo: string; texto: string }[] = [
   { titulo: "¿Cómo activo una ambientación de temporada?", texto: "Entrá a «Ambientaciones», elegí la fecha (Navidad, Pascuas, etc.) y dejala activa. Con las fechas cargadas se prende y se apaga sola." },
   { titulo: "¿Cómo veo cuánta gente entró?", texto: "En «Resumen» ves las visitas totales y de los últimos 30 días, y los escaneos de cada uno de tus códigos QR." },
   { titulo: "¿Cómo sumo a alguien de mi equipo?", texto: "En «Mi equipo» escribí su email y tocá «Invitar». Le llega un mail para elegir su contraseña. Solo el titular puede sumar o quitar personas." },
-  { titulo: "¿Cómo cambio el diseño de mi página?", texto: "Entrá a «Asistente IA» y tocá «Hablar con el asistente»: analiza tu logo y arma colores, estilo, animaciones y orden. Después le pedís cambios escribiendo. Podés probar otras variantes y volver al diseño anterior antes de guardar. El logo lo cambiamos nosotros: escribinos por WhatsApp." },
+  { titulo: "¿Cómo cambio el diseño de mi página?", texto: "Entrá a «Asistente IA» y tocá «Armá tu página con el asistente»: analiza tu logo y arma colores, estilo, animaciones y orden. Para pedir cambios, tocá «Hablar con el asistente». Podés probar otras variantes y volver al diseño anterior antes de guardar. El logo lo cambiamos nosotros: escribinos por WhatsApp." },
   { titulo: "Reseñas de Google", texto: "El botón de reseña le aparece a todas las personas por igual. Google no permite pedir solo reseñas buenas ni ofrecer premios o descuentos a cambio." },
 ];
 

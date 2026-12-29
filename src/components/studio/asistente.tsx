@@ -192,25 +192,25 @@ export function Asistente({ form, onChange, cliente = false, localId }: { form: 
         <section className="ai-glow rounded-xl bg-surface p-6">
           <p className="eyebrow mb-2 flex items-center gap-2"><Sparkles className="size-3.5" />Nuevo · Asistente con IA</p>
           <h2 className="ai-shimmer font-display text-2xl font-semibold leading-tight">Tu asistente de diseño con IA</h2>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">Charlá con tu asistente: te hago unas preguntas, analizo tu logo y armo tu página completa. Después me pedís los cambios escribiendo, como en un chat.</p>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground">Armá tu página respondiendo unas preguntas: analizo tu logo y la dejo completa. Para cambios o consultas, hablá conmigo por el chat.</p>
           <ul className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
             {["Saca los colores de tu logo y lo adapta bien", "Completa tu página con tus redes, carta y horarios", "Ordena las tarjetas según lo que querés lograr", "Hacés cambios escribiendo, como en un chat"].map((t, i) => (
               <li key={t} className="ai-pop flex items-center gap-2" style={estilo(i)}><Check className="size-3.5 text-success" />{t}</li>
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button type="button" size="lg" onClick={abrir}><Sparkles />Hablar con el asistente</Button>
-            <Button type="button" size="lg" variant="outline" onClick={() => window.dispatchEvent(new Event(ABRIR_CHAT))}><MessageSquare />Pedir un cambio</Button>
+            <Button type="button" size="lg" onClick={() => window.dispatchEvent(new Event(ABRIR_CHAT))}><MessageSquare />Hablar con el asistente</Button>
+            <Button type="button" size="lg" variant="outline" onClick={abrir}><Sparkles />Armá tu página con el asistente</Button>
             <span className="text-[11px] text-muted-foreground">Sin costo · Podés deshacerlo antes de guardar</span>
           </div>
         </section>
       ) : (
         <section className="form-section">
           <h2>Asistente de diseño con IA</h2>
-          <p className="section-caption">Charlá con el asistente: responde unas preguntas, analiza el logo y arma la página completa. Después le pedís cambios escribiendo, como en un chat.</p>
+          <p className="section-caption">El asistente arma la página completa con unas preguntas y el logo. Para cambios o consultas, hablale por el chat.</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={abrir}><Sparkles />Hablar con el asistente</Button>
-            <Button type="button" variant="outline" onClick={() => window.dispatchEvent(new Event(ABRIR_CHAT))}><MessageSquare />Pedir un cambio</Button>
+            <Button type="button" onClick={() => window.dispatchEvent(new Event(ABRIR_CHAT))}><MessageSquare />Hablar con el asistente</Button>
+            <Button type="button" variant="outline" onClick={abrir}><Sparkles />Armá la página con el asistente</Button>
           </div>
         </section>
       )}

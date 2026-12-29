@@ -138,7 +138,7 @@ export function Conversacion({ local, onCambio, confirmar, saludo, clave = null,
       const [d] = await Promise.all([decidir(msg, actual.current, historial, visitas, vendedor, archivo ?? undefined), new Promise((listo) => window.setTimeout(listo, 1800))]);
       const r: Mensaje = { id: id + 1, rol: "ia", texto: d.respuesta, sugerencias: d.sugerencias };
       if (d.acciones.some((a) => a.t === "variante") && onVariante) { onVariante(); return; }
-      if (d.acciones.length === 1 && d.acciones[0]!.t === "variante") r.texto = "Para una propuesta completamente distinta tocá «Hablar con el asistente».";
+      if (d.acciones.length === 1 && d.acciones[0]!.t === "variante") r.texto = "Para una propuesta completamente distinta tocá «Armá tu página con el asistente».";
       else if (d.acciones.some((a) => a.t === "reset")) {
         if (inicial) { cambiar(inicial); r.texto = "Volví al diseño que te propuse."; }
         else r.texto = confirmar ? "Para volver atrás usá «Deshacer» o «Volver al diseño anterior», o salí sin guardar." : r.texto;
